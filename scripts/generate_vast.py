@@ -23,6 +23,8 @@ import sys
 import tempfile
 import zlib
 
+from workshop_common import meta_line_svg
+
 REPO_ROOT = Path(__file__).resolve().parent.parent
 VAST_DIR = REPO_ROOT / "vast"
 SHARED_DIR = REPO_ROOT / "shared"
@@ -559,6 +561,26 @@ def river_path_d(
     )
 
 
+def colony_beacon_svg(
+    cx: float,
+    cy: float,
+    size: float,
+    color: str,
+    inner_bg: str,
+) -> str:
+    outer_half = size / 2.0
+    inner_size = size * 0.44
+    inner_half = inner_size / 2.0
+    sw = max(1.6, size * 0.14)
+    return (
+        f'<rect x="{cx - outer_half:.1f}" y="{cy - outer_half:.1f}" '
+        f'width="{size:.1f}" height="{size:.1f}" '
+        f'fill="{inner_bg}" stroke="{color}" stroke-width="{sw:.2f}"/>'
+        f'<rect x="{cx - inner_half:.1f}" y="{cy - inner_half:.1f}" '
+        f'width="{inner_size:.1f}" height="{inner_size:.1f}" fill="{color}"/>'
+    )
+
+
 def corner_reticle(
     cx: float, cy: float, half: float, arm: float, color: str, sw: float = 2.0
 ) -> str:
@@ -582,6 +604,7 @@ def chunk_grid_svg(
     awake: Sequence[AwakeChunk],
     line_color: str = "#1B212B",
     tick_color: str = "#2A3342",
+    rx: float = 2.0,
 ) -> str:
     lines: list[str] = []
     for c in range(cols + 1):
@@ -608,7 +631,7 @@ def chunk_grid_svg(
             stroke_color = EMERALD_BRIGHT if chunk.intensity > 0.7 else EMERALD
             awake_rects.append(
                 f'<rect x="{xx + 1:.1f}" y="{yy + 1:.1f}" width="{cell - 2:.1f}" height="{cell - 2:.1f}" '
-                f'rx="2" fill="{EMERALD}" fill-opacity="{fill_op:.2f}" '
+                f'rx="{rx:g}" fill="{EMERALD}" fill-opacity="{fill_op:.2f}" '
                 f'stroke="{stroke_color}" stroke-width="1.5" stroke-opacity="{stroke_op:.2f}"/>'
             )
 
@@ -644,136 +667,173 @@ def render_svg(
 
 def build_preview_svg() -> str:
     w, h = 1280, 720
-    px, py, pw, ph = 508, 60, 712, 600
-    cell = 44.5
-    cols, rows = 16, 13
-    gx = px + (pw - cols * cell) / 2
-    gy = py + (ph - rows * cell) / 2
+    ground = "#0B100F"
+    cell = 48.0
+    cols, rows = 27, 15
+    gx, gy = 0.0, 0.0
 
-    grid = sample_grid(terrain_height, 110, 88, u0=0.18, u1=1.0, v0=0.0, v1=1.0)
+    grid = sample_grid(terrain_height, 160, 90, u0=0.05, u1=1.0, v0=0.0, v1=1.0)
     levels = [0.22 + i * 0.082 for i in range(10)]
     contours = topo_contour_layers(
         grid,
-        px,
-        py,
-        pw,
-        ph,
+        0,
+        0,
+        w,
+        h,
         levels,
-        minor_color="#232B38",
-        index_color="#323D4F",
+        minor_color="#172220",
+        index_color="#263733",
         minor_w=1.0,
         index_w=1.55,
         index_every=3,
-        minor_op=0.82,
-        index_op=0.95,
+        minor_op=0.88,
+        index_op=0.96,
     )
-    river_d = river_path_d(px, py, pw, ph, steps=80, u0=0.18, u1=1.0)
+    river_d = river_path_d(0, 0, w, h, steps=110, u0=0.05, u1=1.0)
 
     awake = (
-        AwakeChunk(6, 5, 0.55),
-        AwakeChunk(7, 5, 0.85),
-        AwakeChunk(8, 5, 0.70),
-        AwakeChunk(5, 6, 0.45),
-        AwakeChunk(6, 6, 0.95),
-        AwakeChunk(7, 6, 1.00),
-        AwakeChunk(8, 6, 0.90),
-        AwakeChunk(6, 7, 0.70),
-        AwakeChunk(7, 7, 0.88),
-        AwakeChunk(8, 7, 0.50),
-        AwakeChunk(9, 5, 0.32),
-        AwakeChunk(10, 4, 0.28),
-        AwakeChunk(11, 4, 0.34),
-        AwakeChunk(12, 3, 0.82),
-        AwakeChunk(13, 3, 0.96),
-        AwakeChunk(12, 4, 0.65),
-        AwakeChunk(8, 8, 0.30),
-        AwakeChunk(9, 8, 0.30),
-        AwakeChunk(10, 9, 0.42),
-        AwakeChunk(11, 9, 0.88),
-        AwakeChunk(11, 10, 0.72),
-        AwakeChunk(12, 9, 0.65),
+        AwakeChunk(14, 7, 0.34),
+        AwakeChunk(15, 6, 0.56),
+        AwakeChunk(16, 6, 0.86),
+        AwakeChunk(17, 6, 0.70),
+        AwakeChunk(15, 7, 0.94),
+        AwakeChunk(16, 7, 1.00),
+        AwakeChunk(17, 7, 0.88),
+        AwakeChunk(15, 8, 0.68),
+        AwakeChunk(16, 8, 0.86),
+        AwakeChunk(17, 8, 0.50),
+        AwakeChunk(18, 6, 0.34),
+        AwakeChunk(19, 5, 0.30),
+        AwakeChunk(20, 4, 0.36),
+        AwakeChunk(21, 3, 0.80),
+        AwakeChunk(22, 3, 0.96),
+        AwakeChunk(23, 3, 0.56),
+        AwakeChunk(21, 4, 0.62),
+        AwakeChunk(22, 4, 0.72),
+        AwakeChunk(22, 2, 0.44),
+        AwakeChunk(18, 8, 0.30),
+        AwakeChunk(19, 9, 0.36),
+        AwakeChunk(20, 10, 0.54),
+        AwakeChunk(21, 10, 0.90),
+        AwakeChunk(22, 10, 0.68),
+        AwakeChunk(21, 11, 0.74),
+        AwakeChunk(22, 11, 0.42),
     )
 
     def cell_center(c: int, r: int) -> tuple[float, float]:
         return (gx + (c + 0.5) * cell, gy + (r + 0.5) * cell)
 
-    c_main = cell_center(7, 6)
-    c_north = cell_center(13, 3)
-    c_south = cell_center(11, 9)
-    vx, vy, vs = gx + 1.4 * cell, gy + 8.95 * cell, 2.5 * cell
+    c_main = cell_center(16, 7)
+    c_north = cell_center(22, 3)
+    c_south = cell_center(21, 10)
+
+    vx, vy, vw, vh = 374.0, 74.0, 116.0, 116.0
+
+    fx, fy, fw, fh = 24.0, 24.0, 1232.0, 672.0
+    reg_arm = 11.0
+    frame_reg = (
+        f"M{fx:.1f},{fy + reg_arm:.1f}V{fy:.1f}H{fx + reg_arm:.1f} "
+        f"M{fx + fw - reg_arm:.1f},{fy:.1f}H{fx + fw:.1f}V{fy + reg_arm:.1f} "
+        f"M{fx + fw:.1f},{fy + fh - reg_arm:.1f}V{fy + fh:.1f}H{fx + fw - reg_arm:.1f} "
+        f"M{fx + reg_arm:.1f},{fy + fh:.1f}H{fx:.1f}V{fy + fh - reg_arm:.1f}"
+    )
+
+    coord_ticks: list[str] = []
+    for idx, label in enumerate(("00", "04", "08", "12", "16")):
+        tx = 240.0 + idx * 192.0
+        coord_ticks.append(
+            f'<path d="M{tx:.1f},{fy:.1f}v7" stroke="#314941" stroke-width="1"/>'
+            f'<text x="{tx:.1f}" y="{fy + 20:.1f}" text-anchor="middle" '
+            f'font-family="{MONO}" font-size="11" font-weight="500" fill="#496159">{label}</text>'
+        )
+
+    dim_ticks = (
+        f"M{vx:.1f},{vy - 8:.1f}v5 M{vx + vw:.1f},{vy - 8:.1f}v5 "
+        f"M{vx:.1f},{vy - 5.5:.1f}H{vx + vw:.1f} "
+        f"M{vx - 8:.1f},{vy:.1f}h5 M{vx - 8:.1f},{vy + vh:.1f}h5 "
+        f"M{vx - 5.5:.1f},{vy:.1f}V{vy + vh:.1f}"
+    )
+
+    meta_line = meta_line_svg(
+        68,
+        654,
+        ("1600×1600 map", "32×32 chunks", "40× vanilla area"),
+        text_color="#9EB2AA",
+        sep_color="#384B44",
+        accent_index=-1,
+        accent_color=EMERALD_BRIGHT,
+    )
 
     return f"""<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}">
   <defs>
-    <clipPath id="b-panel-clip">
-      <rect x="{px}" y="{py}" width="{pw}" height="{ph}" rx="14" ry="14"/>
-    </clipPath>
-    <filter id="b-glow" x="-25%" y="-25%" width="150%" height="150%">
-      <feGaussianBlur stdDeviation="7" result="blur"/>
+    <filter id="b-glow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="6.5" result="blur"/>
       <feMerge>
         <feMergeNode in="blur"/>
         <feMergeNode in="SourceGraphic"/>
       </feMerge>
     </filter>
     <radialGradient id="b-ambient" cx="50%" cy="50%" r="55%">
-      <stop offset="0%" stop-color="{EMERALD}" stop-opacity="0.16"/>
+      <stop offset="0%" stop-color="{EMERALD}" stop-opacity="0.18"/>
+      <stop offset="55%" stop-color="{EMERALD}" stop-opacity="0.06"/>
       <stop offset="100%" stop-color="{EMERALD}" stop-opacity="0"/>
     </radialGradient>
-    <radialGradient id="b-edge-vig" cx="50%" cy="50%" r="65%">
-      <stop offset="55%" stop-color="{DARK_PANEL}" stop-opacity="0"/>
-      <stop offset="100%" stop-color="{DARK_PANEL}" stop-opacity="0.62"/>
+    <radialGradient id="b-clearing" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="{ground}" stop-opacity="0.98"/>
+      <stop offset="46%" stop-color="{ground}" stop-opacity="0.94"/>
+      <stop offset="72%" stop-color="{ground}" stop-opacity="0.62"/>
+      <stop offset="100%" stop-color="{ground}" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="b-key-clearing" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="{ground}" stop-opacity="0.86"/>
+      <stop offset="60%" stop-color="{ground}" stop-opacity="0.54"/>
+      <stop offset="100%" stop-color="{ground}" stop-opacity="0"/>
     </radialGradient>
   </defs>
 
-  <rect width="{w}" height="{h}" fill="{DARK_BG}"/>
-  <ellipse cx="{c_main[0]:.1f}" cy="{c_main[1]:.1f}" rx="340" ry="260" fill="url(#b-ambient)"/>
+  <rect width="{w}" height="{h}" fill="{ground}"/>
+  {contours}
+  <path d="{river_d}" fill="none" stroke="#102B3D" stroke-width="20" stroke-linecap="round" opacity="0.92"/>
+  <path d="{river_d}" fill="none" stroke="#225374" stroke-width="5" stroke-linecap="round" opacity="0.92"/>
+  <ellipse cx="{c_main[0]:.1f}" cy="{c_main[1]:.1f}" rx="390" ry="290" fill="url(#b-ambient)"/>
+  {chunk_grid_svg(gx, gy, cols, rows, cell, awake, line_color="#141D1B", tick_color="#23332F", rx=1)}
 
-  <g clip-path="url(#b-panel-clip)">
-    <rect x="{px}" y="{py}" width="{pw}" height="{ph}" fill="{DARK_PANEL}"/>
-    {contours}
-    <path d="{river_d}" fill="none" stroke="#183247" stroke-width="18" stroke-linecap="round" opacity="0.88"/>
-    <path d="{river_d}" fill="none" stroke="#28587B" stroke-width="4.5" stroke-linecap="round" opacity="0.9"/>
-    {chunk_grid_svg(gx, gy, cols, rows, cell, awake)}
-    <path d="M{c_main[0]:.1f},{c_main[1]:.1f} Q{gx + 10.6 * cell:.1f},{gy + 4.4 * cell:.1f} {c_north[0]:.1f},{c_north[1]:.1f}" fill="none" stroke="{EMERALD_BRIGHT}" stroke-width="2" stroke-dasharray="6 5" opacity="0.85"/>
-    <path d="M{c_main[0]:.1f},{c_main[1]:.1f} Q{gx + 9.4 * cell:.1f},{gy + 8.3 * cell:.1f} {c_south[0]:.1f},{c_south[1]:.1f}" fill="none" stroke="{EMERALD_BRIGHT}" stroke-width="2" stroke-dasharray="6 5" opacity="0.85"/>
+  <path d="M{c_main[0]:.1f},{c_main[1]:.1f} Q{gx + 19.6 * cell:.1f},{gy + 4.8 * cell:.1f} {c_north[0]:.1f},{c_north[1]:.1f}" fill="none" stroke="{EMERALD_BRIGHT}" stroke-width="2" stroke-dasharray="6 5" opacity="0.88"/>
+  <path d="M{c_main[0]:.1f},{c_main[1]:.1f} Q{gx + 18.8 * cell:.1f},{gy + 9.2 * cell:.1f} {c_south[0]:.1f},{c_south[1]:.1f}" fill="none" stroke="{EMERALD_BRIGHT}" stroke-width="2" stroke-dasharray="6 5" opacity="0.88"/>
 
-    <rect x="{vx:.1f}" y="{vy:.1f}" width="{vs:.1f}" height="{vs:.1f}" rx="3" fill="{DARK_BG}" fill-opacity="0.5" stroke="#5A6678" stroke-width="1.5" stroke-dasharray="6 4"/>
-    <text x="{vx + vs / 2:.1f}" y="{vy + vs / 2 - 4:.1f}" text-anchor="middle" font-family="{MONO}" font-size="11" font-weight="600" fill="#B8C0CE">250×250</text>
-    <text x="{vx + vs / 2:.1f}" y="{vy + vs / 2 + 12:.1f}" text-anchor="middle" font-family="{MONO}" font-size="9" fill="#7D889B" letter-spacing="0.08em">VANILLA</text>
-
-    <g filter="url(#b-glow)">
-      {corner_reticle(c_main[0], c_main[1], 24, 7, EMERALD_BRIGHT, sw=2.2)}
-      <circle cx="{c_main[0]:.1f}" cy="{c_main[1]:.1f}" r="7.5" fill="{EMERALD_BRIGHT}"/>
-      <polygon points="{c_north[0]:.1f},{c_north[1] - 9:.1f} {c_north[0] + 9:.1f},{c_north[1]:.1f} {c_north[0]:.1f},{c_north[1] + 9:.1f} {c_north[0] - 9:.1f},{c_north[1]:.1f}" fill="{EMERALD_BRIGHT}"/>
-      <polygon points="{c_south[0]:.1f},{c_south[1] - 9:.1f} {c_south[0] + 9:.1f},{c_south[1]:.1f} {c_south[0]:.1f},{c_south[1] + 9:.1f} {c_south[0] - 9:.1f},{c_south[1]:.1f}" fill="{EMERALD_BRIGHT}"/>
-    </g>
-
-    <rect x="{px}" y="{py}" width="{pw}" height="{ph}" fill="url(#b-edge-vig)"/>
-
-    <rect x="{px + 18}" y="{py + 18}" width="210" height="28" rx="6" fill="#0B0E12" fill-opacity="0.88" stroke="#26303E" stroke-width="1"/>
-    <circle cx="{px + 34}" cy="{py + 32}" r="4.5" fill="{EMERALD_BRIGHT}"/>
-    <text x="{px + 46}" y="{py + 36}" font-family="{MONO}" font-size="10.5" font-weight="600" fill="{DARK_INK}" letter-spacing="0.06em">STRATEGIC VIEW · 1600²</text>
-
-    <rect x="{px + 18}" y="{py + ph - 46}" width="290" height="28" rx="6" fill="#0B0E12" fill-opacity="0.88" stroke="#26303E" stroke-width="1"/>
-    <rect x="{px + 32}" y="{py + ph - 38}" width="12" height="12" rx="2" fill="{EMERALD}" fill-opacity="0.32" stroke="{EMERALD_BRIGHT}" stroke-width="1.2"/>
-    <text x="{px + 52}" y="{py + ph - 28}" font-family="{MONO}" font-size="10" fill="#D5DCE6" letter-spacing="0.05em">AWAKE CHUNK</text>
-    <rect x="{px + 158}" y="{py + ph - 38}" width="12" height="12" rx="2" fill="{DARK_PANEL}" stroke="#313B4B" stroke-width="1.2"/>
-    <text x="{px + 178}" y="{py + ph - 28}" font-family="{MONO}" font-size="10" fill="#7D889B" letter-spacing="0.05em">SLEEPING</text>
+  <g>
+    <path d="{dim_ticks}" fill="none" stroke="#3D544C" stroke-width="1"/>
+    <rect x="{vx:.1f}" y="{vy:.1f}" width="{vw:.1f}" height="{vh:.1f}" fill="{ground}" fill-opacity="0.58" stroke="#536E64" stroke-width="1.4" stroke-dasharray="6 4"/>
+    <text x="{vx + vw / 2:.1f}" y="{vy + vh / 2 - 4:.1f}" text-anchor="middle" font-family="{MONO}" font-size="13.5" font-weight="600" fill="#CFE0D9">250×250</text>
+    <text x="{vx + vw / 2:.1f}" y="{vy + vh / 2 + 15:.1f}" text-anchor="middle" font-family="{SANS}" font-size="12.5" font-weight="400" fill="#88A097">Vanilla map</text>
   </g>
-  <rect x="{px}" y="{py}" width="{pw}" height="{ph}" rx="14" ry="14" fill="none" stroke="{BANNER_BORDER}" stroke-width="1.2"/>
 
-  {awake_tile_logo_group(57, 144, 98)}
-  <text x="66" y="346" font-family="{SANS}" font-size="94" font-weight="600" fill="{DARK_INK}" letter-spacing="-0.035em">Vast</text>
-  <text x="70" y="396" font-family="{SANS}" font-size="25" font-weight="400" fill="{DARK_SUB}">Huge maps that stay playable.</text>
-  <text x="70" y="438" font-family="{SANS}" font-size="16" font-weight="400" fill="{DARK_MUTED}">Quiet 32×32 chunks sleep until</text>
-  <text x="70" y="462" font-family="{SANS}" font-size="16" font-weight="400" fill="{DARK_MUTED}">colonists, fire, or your camera arrive.</text>
+  <g filter="url(#b-glow)">
+    {corner_reticle(c_main[0], c_main[1], 24, 7, EMERALD_BRIGHT, sw=2.2)}
+    {colony_beacon_svg(c_main[0], c_main[1], 16, EMERALD_BRIGHT, ground)}
+    <polygon points="{c_north[0]:.1f},{c_north[1] - 9.5:.1f} {c_north[0] + 9.5:.1f},{c_north[1]:.1f} {c_north[0]:.1f},{c_north[1] + 9.5:.1f} {c_north[0] - 9.5:.1f},{c_north[1]:.1f}" fill="{EMERALD_BRIGHT}"/>
+    <polygon points="{c_south[0]:.1f},{c_south[1] - 9.5:.1f} {c_south[0] + 9.5:.1f},{c_south[1]:.1f} {c_south[0]:.1f},{c_south[1] + 9.5:.1f} {c_south[0] - 9.5:.1f},{c_south[1]:.1f}" fill="{EMERALD_BRIGHT}"/>
+  </g>
 
-  <g transform="translate(70,506)">
-    <rect x="0" y="0" width="122" height="30" rx="6" fill="#161B23" stroke="#2A3342" stroke-width="1"/>
-    <text x="61" y="19" text-anchor="middle" font-family="{MONO}" font-size="11" font-weight="600" fill="#D4DCE8">1600×1600</text>
-    <rect x="132" y="0" width="122" height="30" rx="6" fill="#161B23" stroke="#2A3342" stroke-width="1"/>
-    <text x="193" y="19" text-anchor="middle" font-family="{MONO}" font-size="11" font-weight="600" fill="#D4DCE8">32×32 CHUNKS</text>
-    <rect x="264" y="0" width="96" height="30" rx="6" fill="#12271F" stroke="{EMERALD}" stroke-width="1"/>
-    <text x="312" y="19" text-anchor="middle" font-family="{MONO}" font-size="11" font-weight="600" fill="{EMERALD_BRIGHT}">40× AREA</text>
+  <ellipse cx="215" cy="575" rx="540" ry="290" fill="url(#b-clearing)"/>
+  <ellipse cx="1110" cy="650" rx="170" ry="52" fill="url(#b-key-clearing)"/>
+
+  <rect x="{fx:.1f}" y="{fy:.1f}" width="{fw:.1f}" height="{fh:.1f}" fill="none" stroke="#1D2B27" stroke-width="1"/>
+  <path d="{frame_reg}" fill="none" stroke="#365047" stroke-width="1.5" stroke-linecap="square"/>
+  {"".join(coord_ticks)}
+
+  {awake_tile_logo_group(64, 60, 64)}
+  <text x="64" y="506" font-family="{SANS}" font-size="118" font-weight="700" fill="#F2F6F4" letter-spacing="-0.04em">Vast</text>
+  <rect x="68" y="528" width="56" height="4" rx="0" fill="{EMERALD_BRIGHT}"/>
+  <text x="68" y="570" font-family="{SANS}" font-size="25" font-weight="400" fill="#B2C2BC">Huge maps that stay playable.</text>
+  <text x="68" y="604" font-family="{SANS}" font-size="16" font-weight="400" fill="#7F948D">Quiet 32×32 chunks sleep until colonists, fire, or your camera arrive.</text>
+  {meta_line}
+
+  <g>
+    <rect x="1002" y="644" width="10" height="10" rx="1" fill="{EMERALD}" fill-opacity="0.34" stroke="{EMERALD_BRIGHT}" stroke-width="1.2"/>
+    <text x="1020" y="654" font-family="{MONO}" font-size="13" font-weight="500" fill="#B2C2BC">Awake chunk</text>
+    <rect x="1136" y="644" width="10" height="10" rx="1" fill="{ground}" stroke="#334840" stroke-width="1.2"/>
+    <text x="1154" y="654" font-family="{MONO}" font-size="13" font-weight="500" fill="#7F948D">Sleeping</text>
   </g>
 </svg>"""
 
@@ -837,7 +897,7 @@ def build_thumbnail_svg() -> str:
 
   <path d="M288,352 L416,160" fill="none" stroke="{EMERALD_BRIGHT}" stroke-width="3" stroke-dasharray="8 6" opacity="0.85"/>
   <g filter="url(#b-th-bloom)">
-    <circle cx="288" cy="352" r="10" fill="{EMERALD_BRIGHT}"/>
+    {colony_beacon_svg(288, 352, 20, EMERALD_BRIGHT, DARK_BG)}
     <polygon points="416,149 427,160 416,171 405,160" fill="{EMERALD_BRIGHT}"/>
   </g>
 
@@ -900,7 +960,7 @@ def build_section_header_svg(spec: SectionSpec) -> str:
             f'stroke="{EMERALD_BRIGHT}" stroke-width="3" stroke-dasharray="10 8" opacity="0.85"/>'
         )
         marker_parts.append(
-            f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="10" fill="{EMERALD_BRIGHT}"/>'
+            colony_beacon_svg(cx, cy, 22, EMERALD_BRIGHT, DARK_BG)
         )
         marker_parts.append(
             f'<polygon points="{ox:.1f},{oy - 12:.1f} {ox + 12:.1f},{oy:.1f} '
@@ -908,7 +968,7 @@ def build_section_header_svg(spec: SectionSpec) -> str:
         )
     else:
         marker_parts.append(
-            f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="10" fill="{EMERALD_BRIGHT}"/>'
+            colony_beacon_svg(cx, cy, 22, EMERALD_BRIGHT, DARK_BG)
         )
 
     fade_opaque_pct = 100.0 * 1040 / 1408
@@ -999,7 +1059,7 @@ def build_card_svg() -> str:
     {contours}
     {chunk_grid_svg(gx, 0, cols, rows, cell, awake, line_color="#1D2430", tick_color="#2D3747")}
     <path d="M1936,240 L2320,144" stroke="{EMERALD_BRIGHT}" stroke-width="3" stroke-dasharray="10 8" opacity="0.8"/>
-    <circle cx="1936" cy="240" r="10" fill="{EMERALD_BRIGHT}"/>
+    {colony_beacon_svg(1936, 240, 22, EMERALD_BRIGHT, DARK_BG)}
     <polygon points="2320,132 2332,144 2320,156 2308,144" fill="{EMERALD_BRIGHT}"/>
     <rect x="1408" y="0" width="560" height="{BANNER_H}" fill="url(#b-card-fade)"/>
 

@@ -24,8 +24,6 @@ from workshop_common import (
     BANNER_W,
     DARK_BG,
     DARK_INK,
-    DARK_MUTED,
-    DARK_PANEL,
     DARK_SUB,
     ICON_SIZE,
     MONO,
@@ -40,8 +38,9 @@ from workshop_common import (
     banner_clip_def,
     build_mod_icon_svg,
     check_assets,
+    corner_path,
     esc,
-    pill_row_svg,
+    meta_line_svg,
     render_svg,
     styled_box_svg,
 )
@@ -94,9 +93,10 @@ def prism_logo_a(x: float, y: float, size: float) -> str:
     scale = size / 256.0
     body = (
         '<rect x="30" y="30" width="196" height="42" rx="10" fill="#262F3F"/>'
-        '<circle cx="56" cy="51" r="8" fill="#E5322D"/>'
-        '<circle cx="82" cy="51" r="8" fill="#F59A0B"/>'
-        '<circle cx="108" cy="51" r="8" fill="#12A15F"/>'
+        '<rect x="46" y="44" width="22" height="14" rx="3" fill="#E5322D"/>'
+        '<rect x="76" y="44" width="22" height="14" rx="3" fill="#F59A0B"/>'
+        '<rect x="106" y="44" width="22" height="14" rx="3" fill="#12A15F"/>'
+        '<rect x="148" y="46" width="62" height="10" rx="4" fill="#3B475C"/>'
         '<rect x="30" y="84" width="56" height="142" rx="10" fill="#1E2634"/>'
         '<rect x="44" y="106" width="28" height="10" rx="5" fill="#475569"/>'
         '<rect x="44" y="130" width="28" height="10" rx="5" fill="#334155"/>'
@@ -114,120 +114,170 @@ def build_prism_mod_icon_svg() -> str:
 
 
 def build_preview_svg() -> str:
-    mark_group = prism_logo_a(57, 144, 98)
-    pills = pill_row_svg(
-        70,
-        506,
-        (
-            ("35 THEMES", "#161B23", "#2A3342", "#D4DCE8"),
-            ("35 FONTS", "#161B23", "#2A3342", "#D4DCE8"),
-            ("NO RESTART", "#21153B", PRISM_VIOLET, "#C4A5FF"),
-        ),
-        gap=10,
+    ground = "#111318"
+    mark_group = prism_logo_a(64, 64, 72)
+
+    spectrum_rule = "".join(
+        f'<rect x="{66 + i * 24}" y="390" width="24" height="4" fill="{col}"/>'
+        for i, col in enumerate(SWATCH_COLORS)
+    )
+    left_meta = meta_line_svg(
+        66,
+        650,
+        ("25 dark & 10 light", "5 frame styles", "No restart"),
+        text_color="#A1AAB8",
+        sep_color="#3E4656",
+        accent_index=-1,
+        accent_color=PRISM_BRIGHT,
     )
 
-    px, py, pw, ph = 508, 60, 712, 600
-
-    colonists = (
-        ("MARA", "#2BE38A", "#253344", 0.88),
-        ("TORIN", "#38BDF8", "#2B2D42", 0.74),
-        ("SABLE", "#F59A0B", "#3A2C2A", 0.52),
-        ("VEX", "#A78BFA", "#2D2247", 0.81),
-        ("KAI", "#2BE38A", "#223438", 0.67),
+    # Plate 1 (Back-Upper-Right): Phoebe warm daylight light theme
+    # Box: x=844..1246, y=38..360. Unobstructed zones: y < 150 or x >= 974.
+    phoebe_rows = (
+        ("Mara", "Builder", 0.86, (1, 2, 3)),
+        ("Torin", "Smith", 0.72, (2, 1, 3)),
+        ("Sable", "Medic", 0.91, (3, 2, 1)),
+        ("Vex", "Scholar", 0.64, (2, 3, 1)),
     )
-    cbar_parts: list[str] = []
-    for i, (name, mood_c, bg_c, pct) in enumerate(colonists):
-        cx = px + 148 + i * 86
-        cy = py + 62
-        cbar_parts.append(
-            f'<rect x="{cx}" y="{cy}" width="74" height="58" rx="8" fill="#141821" fill-opacity="0.92" stroke="#313B4D" stroke-width="1"/>'
-            f'<rect x="{cx + 8}" y="{cy + 7}" width="58" height="29" rx="5" fill="{bg_c}"/>'
-            f'<circle cx="{cx + 37}" cy="{cy + 19}" r="7.5" fill="#E5E9F0" opacity="0.88"/>'
-            f'<path d="M{cx + 23},{cy + 36} Q{cx + 37},{cy + 25} {cx + 51},{cy + 36}" fill="#94A3B8" opacity="0.72"/>'
-            f'<rect x="{cx + 8}" y="{cy + 41}" width="58" height="4" rx="2" fill="#232B38"/>'
-            f'<rect x="{cx + 8}" y="{cy + 41}" width="{58 * pct:.1f}" height="4" rx="2" fill="{mood_c}"/>'
-            f'<text x="{cx + 37}" y="{cy + 54}" text-anchor="middle" font-family="{MONO}" font-size="8" font-weight="600" fill="#B8C2D4" letter-spacing="0.06em">{name}</text>'
+    phoebe_parts: list[str] = []
+    for i, (name, role, skill, prios) in enumerate(phoebe_rows):
+        ry = 148 + i * 46
+        if i > 0:
+            phoebe_parts.append(
+                f'<line x1="976" y1="{ry}" x2="1224" y2="{ry}" stroke="#D6CEBF" stroke-width="1"/>'
+            )
+        phoebe_parts.append(
+            f'<text x="978" y="{ry + 19}" font-family="{SANS}" font-size="13" font-weight="600" fill="#1F2421">{name}</text>'
+            f'<text x="978" y="{ry + 35}" font-family="{SANS}" font-size="10.5" font-weight="400" fill="#686257">{role}</text>'
+            f'<rect x="1044" y="{ry + 16}" width="62" height="6" rx="1.5" fill="#DDD5C6"/>'
+            f'<rect x="1044" y="{ry + 16}" width="{62 * skill:.1f}" height="6" rx="1.5" fill="#3D7A5A"/>'
         )
-
-    chip_specs = (
-        ("CLASSIC", "#4DA3FF", "#161B26", "#2C3548", "#CBD5E1"),
-        ("ARCHOTECH", "#A78BFA", "#21163B", "#7A35E8", "#F3F4F5"),
-        ("EMPIRE", "#E5A97C", "#241628", "#613C57", "#E5D5D0"),
-        ("CONSOLE", "#2BE38A", "#0D1A14", "#1F4D37", "#A7F3D0"),
-        ("PHOEBE", "#4A8B68", "#F0EBE1", "#C6BEAE", "#2C312D"),
-    )
-    chip_parts: list[str] = []
-    for i, (label, dot_c, bg_c, st_c, tx_c) in enumerate(chip_specs):
-        cy = py + 318 + i * 32
-        chip_parts.append(
-            f'<rect x="{px + 42}" y="{cy}" width="268" height="25" rx="6" fill="{bg_c}" stroke="{st_c}" stroke-width="1"/>'
-            f'<circle cx="{px + 58}" cy="{cy + 12.5}" r="4.5" fill="{dot_c}"/>'
-            f'<text x="{px + 72}" y="{cy + 16.5}" font-family="{MONO}" font-size="10" font-weight="600" fill="{tx_c}" letter-spacing="0.05em">{label}</text>'
-        )
-        if label == "ARCHOTECH":
-            chip_parts.append(
-                f'<text x="{px + 298}" y="{cy + 16.5}" text-anchor="end" font-family="{MONO}" font-size="9" font-weight="600" fill="#C4A5FF">ACTIVE</text>'
+        for j, prio in enumerate(prios):
+            bx = 1122 + j * 34
+            by = ry + 10
+            if prio == 1:
+                bfill, bstroke, btext = "#3D7A5A", "#2F6247", "#F7F4EC"
+            elif prio == 2:
+                bfill, bstroke, btext = "#E5DFD3", "#3D7A5A", "#1F2421"
+            else:
+                bfill, bstroke, btext = "#EAE4D8", "#C8BFAE", "#686257"
+            phoebe_parts.append(
+                f'<rect x="{bx}" y="{by}" width="24" height="24" rx="2" fill="{bfill}" stroke="{bstroke}" stroke-width="1"/>'
+                f'<text x="{bx + 12}" y="{by + 16}" text-anchor="middle" font-family="{MONO}" font-size="11.5" font-weight="600" fill="{btext}">{prio}</text>'
             )
 
-    corner_specs = (
-        ("ROUNDED", "rounded"),
-        ("CHAMFER", "chamfered"),
-        ("NOTCHED", "notched"),
-        ("ORNATE", "ornate"),
-        ("INSET", "insetDouble"),
+    # Plate 2 (Back-Lower-Right): Console phosphor emerald terminal
+    # Box: x=880..1246, y=396..676. Unobstructed: x >= 974 (above y=576) & full width y >= 586.
+    console_rows = (
+        ("Steel", "1,420", "#E4FAEE"),
+        ("Plasteel", "280", "#E4FAEE"),
+        ("Components", "44", "#E4FAEE"),
+        ("Power", "+2.4 kW", "#2BE38A"),
     )
-    cs_parts: list[str] = []
-    for i, (lbl, sty) in enumerate(corner_specs):
-        sx = px + 362 + i * 62
-        sy = py + 438
-        cs_parts.append(
-            styled_box_svg(
-                sx,
-                sy,
-                50,
-                32,
-                sty,
-                "#1A1730",
-                "#8B5CF6" if i == 1 else "#5A667E",
-                sw=1.4,
-                c=7,
-                accent="#C4A5FF" if i == 1 else "#7D889E",
+    console_parts: list[str] = []
+    for i, (label, val, vcol) in enumerate(console_rows):
+        cy = 468 + i * 26
+        if i > 0:
+            console_parts.append(
+                f'<line x1="976" y1="{cy - 17}" x2="1224" y2="{cy - 17}" stroke="#143224" stroke-width="1"/>'
             )
-            + f'<text x="{sx + 25}" y="{sy + 48}" text-anchor="middle" font-family="{MONO}" font-size="7.5" fill="#9DA6B8" letter-spacing="0.03em">{lbl}</text>'
+        console_parts.append(
+            f'<text x="976" y="{cy}" font-family="{MONO}" font-size="12" font-weight="400" fill="#7AB89A">{label}</text>'
+            f'<text x="1224" y="{cy}" text-anchor="end" font-family="{MONO}" font-size="12" font-weight="600" fill="{vcol}">{val}</text>'
         )
 
+    # Plate 3 (Top-Center): Empire royal aubergine & gold colonist strip
+    # Box: x=504..820, y=38..134.
+    empire_pawns = (
+        ("Mara", 0.88, "#E0A96D", "#2E1C34"),
+        ("Torin", 0.74, "#C9935B", "#271B31"),
+        ("Sable", 0.62, "#D97757", "#321C2B"),
+    )
+    empire_parts: list[str] = []
+    for i, (name, mood, bar_c, port_bg) in enumerate(empire_pawns):
+        tx = 520 + i * 98
+        ty = 68
+        empire_parts.append(
+            f'<rect x="{tx}" y="{ty}" width="88" height="52" rx="3" fill="#241728" stroke="#59384D" stroke-width="1"/>'
+            f'<line x1="{tx}" y1="{ty + 0.75}" x2="{tx + 88}" y2="{ty + 0.75}" stroke="#E0A96D" stroke-width="1.5" opacity="0.78"/>'
+            f'<rect x="{tx + 6}" y="{ty + 7}" width="26" height="29" rx="2" fill="{port_bg}" stroke="#4E3145" stroke-width="1"/>'
+            f'<rect x="{tx + 14}" y="{ty + 11}" width="10" height="11" rx="4" fill="#ECDAD0"/>'
+            f'<polygon points="{tx + 9},{ty + 35} {tx + 13},{ty + 24} {tx + 25},{ty + 24} {tx + 29},{ty + 35}" fill="#B798A6"/>'
+            f'<text x="{tx + 38}" y="{ty + 20}" font-family="{SANS}" font-size="11.5" font-weight="600" fill="#F5EAE0">{name}</text>'
+            f'<text x="{tx + 38}" y="{ty + 34}" font-family="{MONO}" font-size="9.5" font-weight="500" fill="#C7A8B7">{int(mood * 100)}%</text>'
+            f'<rect x="{tx + 6}" y="{ty + 42}" width="76" height="4" rx="1" fill="#35213A"/>'
+            f'<rect x="{tx + 6}" y="{ty + 42}" width="{76 * mood:.1f}" height="4" rx="1" fill="{bar_c}"/>'
+        )
+
+    # Plate 4 (Foreground Hero): Archotech obsidian indigo chamfered inspector
+    # Box: x=504..956, y=158..564.
+    arch_shadow_d = corner_path(514, 170, 452, 406, "chamfered", c=14)
     need_specs = (
-        ("MOOD", 0.84, "#2BE38A"),
-        ("REST", 0.68, "#38BDF8"),
-        ("REC", 0.76, "#A78BFA"),
-        ("BEAUTY", 0.91, "#F59A0B"),
+        ("Mood", 0.84, "#2BE38A"),
+        ("Rest", 0.68, "#38BDF8"),
+        ("Recreation", 0.76, PRISM_BRIGHT),
+        ("Beauty", 0.91, "#F59A0B"),
     )
     need_parts: list[str] = []
     for i, (lbl, pct, col) in enumerate(need_specs):
-        ny = py + 236 + i * 28
+        ny = 266 + i * 30
         need_parts.append(
-            f'<text x="{px + 372}" y="{ny + 11}" font-family="{MONO}" font-size="9.5" fill="#B8C2D4" letter-spacing="0.05em">{lbl}</text>'
-            f'<rect x="{px + 432}" y="{ny + 2}" width="218" height="10" rx="4" fill="#1D2230"/>'
-            f'<rect x="{px + 432}" y="{ny + 2}" width="{218 * pct:.1f}" height="10" rx="4" fill="{col}" opacity="0.92"/>'
+            f'<text x="526" y="{ny + 11}" font-family="{SANS}" font-size="12.5" font-weight="500" fill="#D2D6E6">{lbl}</text>'
+            f'<rect x="616" y="{ny + 2}" width="268" height="10" rx="2" fill="#231F3C"/>'
+            f'<rect x="616" y="{ny + 2}" width="{268 * pct:.1f}" height="10" rx="2" fill="{col}" opacity="0.94"/>'
+            f'<line x1="683" y1="{ny + 2}" x2="683" y2="{ny + 12}" stroke="#151326" stroke-width="1" opacity="0.5"/>'
+            f'<line x1="750" y1="{ny + 2}" x2="750" y2="{ny + 12}" stroke="#151326" stroke-width="1" opacity="0.5"/>'
+            f'<line x1="817" y1="{ny + 2}" x2="817" y2="{ny + 12}" stroke="#151326" stroke-width="1" opacity="0.5"/>'
+            f'<text x="934" y="{ny + 11}" text-anchor="end" font-family="{MONO}" font-size="12" font-weight="600" fill="#E6E9F2">{int(pct * 100)}%</text>'
         )
+
+    corner_specs = (
+        ("Rounded", "rounded"),
+        ("Chamfer", "chamfered"),
+        ("Notched", "notched"),
+        ("Ornate", "ornate"),
+        ("Inset", "insetDouble"),
+    )
+    cs_parts: list[str] = []
+    for i, (lbl, sty) in enumerate(corner_specs):
+        sx = 526 + i * 84
+        sy = 488
+        active = i == 1
+        bx, by, bw, bh, bc = (sx + 3, sy + 2, 66, 30, 6) if sty == "ornate" else (sx, sy, 72, 34, 7)
+        cs_parts.append(
+            styled_box_svg(
+                bx,
+                by,
+                bw,
+                bh,
+                sty,
+                "#241C44" if active else "#1A1730",
+                PRISM_BRIGHT if active else "#4C4670",
+                sw=1.6 if active else 1.2,
+                c=bc,
+                accent="#D8C9FF" if active else "#7770A0",
+            )
+            + f'<text x="{sx + 36}" y="{sy + 51}" text-anchor="middle" font-family="{SANS}" '
+            f'font-size="11" font-weight="{"600" if active else "400"}" '
+            f'fill="{"#F3F4F5" if active else "#9A95BA"}">{lbl}</text>'
+        )
+
+    # Bottom-Center Unboxed Palette Strip (x=504..856, y=596..660)
+    palette_bars = "".join(
+        f'<rect x="{504 + i * 36}" y="612" width="36" height="6" fill="{col}"/>'
+        for i, col in enumerate(SWATCH_COLORS)
+    )
+    palette_meta = meta_line_svg(
+        504,
+        646,
+        ("35 themes", "35 fonts", "prism:v1: share codes"),
+        text_color="#9DA4B2",
+        sep_color="#3E4656",
+        font_size=12.0,
+    )
 
     return f"""<svg xmlns="http://www.w3.org/2000/svg" width="{PREVIEW_W}" height="{PREVIEW_H}" viewBox="0 0 {PREVIEW_W} {PREVIEW_H}">
   <defs>
-    <clipPath id="pa-panel-clip">
-      <rect x="{px}" y="{py}" width="{pw}" height="{ph}" rx="14" ry="14"/>
-    </clipPath>
-    <radialGradient id="pa-glow-v" cx="50%" cy="50%" r="55%">
-      <stop offset="0%" stop-color="{PRISM_VIOLET}" stop-opacity="0.34"/>
-      <stop offset="100%" stop-color="{PRISM_VIOLET}" stop-opacity="0"/>
-    </radialGradient>
-    <radialGradient id="pa-glow-b" cx="50%" cy="50%" r="50%">
-      <stop offset="0%" stop-color="#1769FF" stop-opacity="0.22"/>
-      <stop offset="100%" stop-color="#1769FF" stop-opacity="0"/>
-    </radialGradient>
-    <radialGradient id="pa-glow-r" cx="50%" cy="50%" r="50%">
-      <stop offset="0%" stop-color="#E5322D" stop-opacity="0.16"/>
-      <stop offset="100%" stop-color="#E5322D" stop-opacity="0"/>
-    </radialGradient>
     <linearGradient id="pa-spectrum" x1="0" y1="0" x2="1" y2="0">
       <stop offset="0%" stop-color="#E5322D"/>
       <stop offset="25%" stop-color="#F59A0B"/>
@@ -235,112 +285,103 @@ def build_preview_svg() -> str:
       <stop offset="75%" stop-color="#1769FF"/>
       <stop offset="100%" stop-color="#7A35E8"/>
     </linearGradient>
-    <linearGradient id="pa-hsv-val" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.28"/>
-      <stop offset="55%" stop-color="#000000" stop-opacity="0"/>
-      <stop offset="100%" stop-color="#0B0D14" stop-opacity="0.65"/>
-    </linearGradient>
     <linearGradient id="pa-opacity-grad" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0%" stop-color="#7A35E8" stop-opacity="0.15"/>
+      <stop offset="0%" stop-color="#7A35E8" stop-opacity="0.22"/>
       <stop offset="100%" stop-color="#A78BFA" stop-opacity="1"/>
     </linearGradient>
-    <pattern id="pa-grid" width="36" height="36" patternUnits="userSpaceOnUse">
-      <path d="M 36 0 L 0 0 0 36" fill="none" stroke="#181E29" stroke-width="1"/>
-    </pattern>
   </defs>
 
-  <rect width="{PREVIEW_W}" height="{PREVIEW_H}" fill="{DARK_BG}"/>
-  <ellipse cx="860" cy="340" rx="420" ry="300" fill="url(#pa-glow-v)"/>
+  <rect width="{PREVIEW_W}" height="{PREVIEW_H}" fill="{ground}"/>
 
-  <g clip-path="url(#pa-panel-clip)">
-    <rect x="{px}" y="{py}" width="{pw}" height="{ph}" fill="{DARK_PANEL}"/>
-    <rect x="{px}" y="{py}" width="{pw}" height="{ph}" fill="url(#pa-grid)"/>
-    <ellipse cx="{px + 180}" cy="{py + 210}" rx="230" ry="180" fill="url(#pa-glow-r)"/>
-    <ellipse cx="{px + 520}" cy="{py + 310}" rx="280" ry="220" fill="url(#pa-glow-b)"/>
-    <ellipse cx="{px + 340}" cy="{py + 380}" rx="320" ry="200" fill="url(#pa-glow-v)"/>
+  <!-- Plate 1: Phoebe (Warm Daylight Parchment Light Theme) -->
+  {styled_box_svg(844, 38, 402, 322, "ornate", "#EFEAE0", "#B9B09E", sw=1.5, c=10, accent="#3D7A5A")}
+  <text x="866" y="72" font-family="{SANS}" font-size="18" font-weight="700" fill="#1F2421">Phoebe</text>
+  <text x="866" y="92" font-family="{SANS}" font-size="12" font-weight="400" fill="#5D6158">Work priorities</text>
+  <text x="1224" y="72" text-anchor="end" font-family="{MONO}" font-size="11" font-weight="600" fill="#3D7A5A">Light / Ornate</text>
+  <line x1="866" y1="106" x2="1224" y2="106" stroke="#D6CEBF" stroke-width="1"/>
+  <rect x="866" y="121" width="12" height="12" rx="2" fill="#3D7A5A"/>
+  <path d="M869,127 L871.5,129.5 L875.5,124.5" fill="none" stroke="#F7F4EC" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="885" y="131" font-family="{SANS}" font-size="11.5" font-weight="500" fill="#3C423D">Manual</text>
+  <text x="978" y="132" font-family="{MONO}" font-size="10" font-weight="600" fill="#6E685C">Pawn</text>
+  <text x="1044" y="132" font-family="{MONO}" font-size="10" font-weight="600" fill="#6E685C">Skill</text>
+  <text x="1134" y="132" text-anchor="middle" font-family="{MONO}" font-size="10" font-weight="600" fill="#6E685C">Bld</text>
+  <text x="1168" y="132" text-anchor="middle" font-family="{MONO}" font-size="10" font-weight="600" fill="#6E685C">Crf</text>
+  <text x="1202" y="132" text-anchor="middle" font-family="{MONO}" font-size="10" font-weight="600" fill="#6E685C">Lab</text>
+  {"".join(phoebe_parts)}
+  <text x="978" y="346" font-family="{MONO}" font-size="10" font-weight="500" fill="#777063">Daylight parchment / #EFEAE0</text>
 
-    <path d="M{px - 20},{py + 380} C{px + 190},{py + 160} {px + 420},{py + 520} {px + 740},{py + 200}" fill="none" stroke="url(#pa-spectrum)" stroke-width="34" opacity="0.14"/>
-    <path d="M{px - 20},{py + 440} C{px + 220},{py + 220} {px + 440},{py + 570} {px + 740},{py + 260}" fill="none" stroke="url(#pa-spectrum)" stroke-width="10" opacity="0.22"/>
+  <!-- Plate 2: Console (Phosphor Emerald Terminal) -->
+  {styled_box_svg(880, 396, 366, 280, "notched", "#0B1410", "#1F6E4A", sw=1.5, c=10, accent="#2BE38A")}
+  <text x="976" y="432" font-family="{SANS}" font-size="16" font-weight="700" fill="#D8F5E5">Console</text>
+  <text x="1224" y="432" text-anchor="end" font-family="{MONO}" font-size="11" font-weight="600" fill="#2BE38A">Notched</text>
+  <line x1="976" y1="444" x2="1224" y2="444" stroke="#183D2B" stroke-width="1"/>
+  {"".join(console_parts)}
+  <line x1="900" y1="586" x2="1224" y2="586" stroke="#1B4732" stroke-width="1"/>
+  <text x="900" y="608" font-family="{MONO}" font-size="11" font-weight="500" fill="#7AB89A">Grid load</text>
+  <text x="1224" y="608" text-anchor="end" font-family="{MONO}" font-size="11" font-weight="600" fill="#2BE38A">64% / 21 °C</text>
+  <rect x="900" y="618" width="324" height="8" rx="1" fill="#12261C"/>
+  <rect x="900" y="618" width="207" height="8" rx="1" fill="#2BE38A"/>
+  <line x1="981" y1="618" x2="981" y2="626" stroke="#0B1410" stroke-width="1.5"/>
+  <line x1="1062" y1="618" x2="1062" y2="626" stroke="#0B1410" stroke-width="1.5"/>
+  <line x1="1143" y1="618" x2="1143" y2="626" stroke="#0B1410" stroke-width="1.5"/>
+  <text x="900" y="649" font-family="{MONO}" font-size="10.5" font-weight="400" fill="#5D9A7D">Colony grid nominal</text>
+  <text x="1224" y="649" text-anchor="end" font-family="{MONO}" font-size="10.5" font-weight="500" fill="#4A7C64">#0B1410</text>
 
-    {"".join(cbar_parts)}
+  <!-- Plate 3: Empire (Royal Aubergine & Gold Colonist Strip) -->
+  {styled_box_svg(504, 38, 316, 96, "insetDouble", "#1D1320", "#6B455D", sw=1.4, c=9, accent="#E0A96D")}
+  <text x="520" y="59" font-family="{SANS}" font-size="12.5" font-weight="700" fill="#F5EAE0">Empire</text>
+  <text x="804" y="59" text-anchor="end" font-family="{MONO}" font-size="10" font-weight="600" fill="#E0A96D">Inset double</text>
+  {"".join(empire_parts)}
 
-    <rect x="{px + 24}" y="{py + 138}" width="304" height="388" rx="12" fill="#131620" fill-opacity="0.88" stroke="#363E56" stroke-width="1.2"/>
-    <rect x="{px + 24}" y="{py + 138}" width="304" height="3" rx="1.5" fill="url(#pa-spectrum)"/>
-    <text x="{px + 42}" y="{py + 166}" font-family="{SANS}" font-size="14" font-weight="600" fill="{DARK_INK}">Theme Studio</text>
-    <text x="{px + 310}" y="{py + 165}" text-anchor="end" font-family="{MONO}" font-size="9.5" fill="#A78BFA">LIVE</text>
-    <line x1="{px + 42}" y1="{py + 178}" x2="{px + 310}" y2="{py + 178}" stroke="#252C3C" stroke-width="1"/>
+  <!-- Plate 4: Archotech (Foreground Hero Obsidian Indigo Chamfered Inspector) -->
+  <path d="{arch_shadow_d}" fill="#06070A" fill-opacity="0.72"/>
+  {styled_box_svg(504, 158, 452, 406, "chamfered", "#151326", "#8B5CF6", sw=1.6, c=14, fill_opacity=0.97)}
+  <path d="M518,159.5 H942" stroke="#FFFFFF" stroke-width="1" opacity="0.24"/>
 
-    <rect x="{px + 42}" y="{py + 192}" width="268" height="62" rx="7" fill="url(#pa-spectrum)"/>
-    <rect x="{px + 42}" y="{py + 192}" width="268" height="62" rx="7" fill="url(#pa-hsv-val)" stroke="#3D465E" stroke-width="1"/>
-    <circle cx="{px + 262}" cy="{py + 218}" r="9" fill="none" stroke="#FFFFFF" stroke-width="2.2"/>
-    <circle cx="{px + 262}" cy="{py + 218}" r="4.5" fill="{PRISM_VIOLET}"/>
+  <text x="526" y="194" font-family="{SANS}" font-size="18" font-weight="700" fill="#F3F4F5">Mara</text>
+  <text x="580" y="194" font-family="{SANS}" font-size="11.5" font-weight="400" fill="{PRISM_BRIGHT}">Architect</text>
+  <text x="934" y="193" text-anchor="end" font-family="{MONO}" font-size="11" font-weight="500" fill="#C4B5FD">Archotech / Chamfered</text>
 
-    <rect x="{px + 42}" y="{py + 266}" width="110" height="24" rx="5" fill="#0D1017" stroke="#394158" stroke-width="1"/>
-    <rect x="{px + 49}" y="{py + 272}" width="12" height="12" rx="3" fill="{PRISM_VIOLET}"/>
-    <text x="{px + 68}" y="{py + 282}" font-family="{MONO}" font-size="10.5" font-weight="600" fill="#E2E8F0">#7A35E8</text>
+  <line x1="526" y1="244" x2="934" y2="244" stroke="#2B254A" stroke-width="1"/>
+  <text x="526" y="232" font-family="{SANS}" font-size="13" font-weight="600" fill="#F3F4F5">Needs</text>
+  <rect x="526" y="242" width="39" height="2" fill="{PRISM_BRIGHT}"/>
+  <text x="598" y="232" font-family="{SANS}" font-size="13" font-weight="400" fill="#8D87B0">Gear</text>
+  <text x="656" y="232" font-family="{SANS}" font-size="13" font-weight="400" fill="#8D87B0">Health</text>
+  <text x="726" y="232" font-family="{SANS}" font-size="13" font-weight="400" fill="#8D87B0">Bio</text>
 
-    <text x="{px + 166}" y="{py + 276}" font-family="{MONO}" font-size="8.5" fill="#8C96A8">OPACITY</text>
-    <text x="{px + 310}" y="{py + 276}" text-anchor="end" font-family="{MONO}" font-size="8.5" fill="#E2E8F0">88%</text>
-    <rect x="{px + 166}" y="{py + 282}" width="144" height="6" rx="3" fill="#23293A"/>
-    <rect x="{px + 166}" y="{py + 282}" width="126" height="6" rx="3" fill="url(#pa-opacity-grad)"/>
-    <circle cx="{px + 292}" cy="{py + 285}" r="5.5" fill="#FFFFFF" stroke="{PRISM_VIOLET}" stroke-width="2"/>
+  {"".join(need_parts)}
 
-    <text x="{px + 42}" y="{py + 308}" font-family="{MONO}" font-size="9" font-weight="600" fill="#7D889E" letter-spacing="0.06em">BUILT-IN PRESETS (5 OF 35)</text>
-    {"".join(chip_parts)}
+  <line x1="526" y1="396" x2="934" y2="396" stroke="#2D274E" stroke-width="1"/>
 
-    <path d="M{px + 328},{py + 332} L{px + 346},{py + 332}" stroke="#A78BFA" stroke-width="2"/>
-    <polygon points="{px + 344},{py + 327} {px + 353},{py + 332} {px + 344},{py + 337}" fill="#A78BFA"/>
+  <rect x="526" y="414" width="226" height="20" rx="2" fill="url(#pa-spectrum)" stroke="#39335C" stroke-width="1"/>
+  <rect x="719" y="410" width="6" height="28" rx="1" fill="#151326"/>
+  <rect x="720.5" y="411" width="3" height="26" rx="0.5" fill="#FFFFFF"/>
+  <rect x="526" y="446" width="14" height="14" rx="2" fill="{PRISM_VIOLET}" stroke="#C4A5FF" stroke-width="1"/>
+  <text x="548" y="457" font-family="{MONO}" font-size="12" font-weight="600" fill="#E6E9F2">#7A35E8</text>
+  <text x="618" y="457" font-family="{SANS}" font-size="11.5" font-weight="400" fill="#8D87B0">Accent hue</text>
 
-    {styled_box_svg(px + 352, py + 138, 336, 252, "chamfered", "#151326", "#7A35E8", sw=1.5, c=14, fill_opacity=0.88)}
-    <path d="M{px + 366},{py + 139} H{px + 674}" stroke="#FFFFFF" stroke-width="1" opacity="0.22"/>
-    <text x="{px + 372}" y="{py + 168}" font-family="{SANS}" font-size="16" font-weight="600" fill="#F3F4F5">Mara</text>
-    <text x="{px + 422}" y="{py + 167}" font-family="{MONO}" font-size="10" fill="#A78BFA">· ARCHITECT</text>
-    <rect x="{px + 580}" y="{py + 152}" width="88" height="20" rx="5" fill="#2A1D4A" stroke="#7A35E8" stroke-width="1"/>
-    <text x="{px + 624}" y="{py + 165}" text-anchor="middle" font-family="{MONO}" font-size="8.5" font-weight="600" fill="#D8C9FF">FROSTED</text>
+  <text x="774" y="424" font-family="{SANS}" font-size="12" font-weight="400" fill="#A39EC4">Opacity</text>
+  <text x="934" y="424" text-anchor="end" font-family="{MONO}" font-size="12" font-weight="600" fill="#E6E9F2">88%</text>
+  <rect x="774" y="434" width="160" height="4" rx="1" fill="#272244"/>
+  <rect x="774" y="434" width="141" height="4" rx="1" fill="url(#pa-opacity-grad)"/>
+  <rect x="913" y="429" width="3" height="14" rx="0.5" fill="#FFFFFF"/>
+  <text x="774" y="457" font-family="{SANS}" font-size="11.5" font-weight="400" fill="#8D87B0">Window blur</text>
+  <text x="934" y="457" text-anchor="end" font-family="{MONO}" font-size="11.5" font-weight="600" fill="{PRISM_BRIGHT}">Active</text>
 
-    <rect x="{px + 372}" y="{py + 186}" width="72" height="24" rx="4" fill="#7A35E8" fill-opacity="0.34" stroke="#A78BFA" stroke-width="1"/>
-    <text x="{px + 408}" y="{py + 202}" text-anchor="middle" font-family="{MONO}" font-size="9.5" font-weight="600" fill="#F3F4F5">NEEDS</text>
-    <rect x="{px + 450}" y="{py + 186}" width="64" height="24" rx="4" fill="#1E1C33" stroke="#312E4F" stroke-width="1"/>
-    <text x="{px + 482}" y="{py + 202}" text-anchor="middle" font-family="{MONO}" font-size="9.5" fill="#9DA6B8">GEAR</text>
-    <rect x="{px + 520}" y="{py + 186}" width="72" height="24" rx="4" fill="#1E1C33" stroke="#312E4F" stroke-width="1"/>
-    <text x="{px + 556}" y="{py + 202}" text-anchor="middle" font-family="{MONO}" font-size="9.5" fill="#9DA6B8">HEALTH</text>
-    <rect x="{px + 598}" y="{py + 186}" width="70" height="24" rx="4" fill="#1E1C33" stroke="#312E4F" stroke-width="1"/>
-    <text x="{px + 633}" y="{py + 202}" text-anchor="middle" font-family="{MONO}" font-size="9.5" fill="#9DA6B8">BIO</text>
+  {"".join(cs_parts)}
 
-    {"".join(need_parts)}
+  <!-- Bottom-Center Unboxed Palette Strip -->
+  {palette_bars}
+  {palette_meta}
 
-    <rect x="{px + 372}" y="{py + 349}" width="92" height="25" rx="5" fill="#7A35E8"/>
-    <text x="{px + 418}" y="{py + 365}" text-anchor="middle" font-family="{MONO}" font-size="9.5" font-weight="600" fill="#FFFFFF">APPLY</text>
-    <rect x="{px + 472}" y="{py + 349}" width="92" height="25" rx="5" fill="#1E1C33" stroke="#423D6B" stroke-width="1"/>
-    <text x="{px + 518}" y="{py + 365}" text-anchor="middle" font-family="{MONO}" font-size="9.5" fill="#CBD5E1">DUPLICATE</text>
-    <rect x="{px + 572}" y="{py + 349}" width="96" height="25" rx="5" fill="#1E1C33" stroke="#423D6B" stroke-width="1"/>
-    <text x="{px + 620}" y="{py + 365}" text-anchor="middle" font-family="{MONO}" font-size="9.5" fill="#CBD5E1">EXPORT</text>
-
-    <rect x="{px + 352}" y="{py + 402}" width="336" height="124" rx="10" fill="#121620" fill-opacity="0.90" stroke="#2D354A" stroke-width="1"/>
-    <text x="{px + 366}" y="{py + 422}" font-family="{MONO}" font-size="9" font-weight="600" fill="#9DA6B8" letter-spacing="0.06em">5 CORNER GEOMETRIES · SHADER DRAWN</text>
-    {"".join(cs_parts)}
-    <text x="{px + 366}" y="{py + 514}" font-family="{MONO}" font-size="9" fill="#7D889E">Sharp at any UI scale · prism:v1: share codes</text>
-
-    <rect x="{px + 18}" y="{py + 18}" width="212" height="28" rx="6" fill="#0B0E12" fill-opacity="0.90" stroke="#2E3648" stroke-width="1"/>
-    <circle cx="{px + 34}" cy="{py + 32}" r="4.5" fill="{PRISM_BRIGHT}"/>
-    <text x="{px + 46}" y="{py + 36}" font-family="{MONO}" font-size="10.5" font-weight="600" fill="{DARK_INK}" letter-spacing="0.06em">THEME STUDIO · LIVE</text>
-
-    <rect x="{px + 18}" y="{py + ph - 46}" width="328" height="28" rx="6" fill="#0B0E12" fill-opacity="0.90" stroke="#2E3648" stroke-width="1"/>
-    <circle cx="{px + 34}" cy="{py + ph - 32}" r="4" fill="#E5322D"/>
-    <circle cx="{px + 46}" cy="{py + ph - 32}" r="4" fill="#F59A0B"/>
-    <circle cx="{px + 58}" cy="{py + ph - 32}" r="4" fill="#12A15F"/>
-    <circle cx="{px + 70}" cy="{py + ph - 32}" r="4" fill="#1769FF"/>
-    <circle cx="{px + 82}" cy="{py + ph - 32}" r="4" fill="#7A35E8"/>
-    <text x="{px + 98}" y="{py + ph - 28}" font-family="{MONO}" font-size="10" fill="#D5DCE6" letter-spacing="0.05em">25 DARK · 10 LIGHT · NO SAVE DATA</text>
-  </g>
-  <rect x="{px}" y="{py}" width="{pw}" height="{ph}" rx="14" ry="14" fill="none" stroke="{BANNER_BORDER}" stroke-width="1.2"/>
-
+  <!-- Left Editorial Lockup -->
   {mark_group}
-  <text x="66" y="346" font-family="{SANS}" font-size="94" font-weight="600" fill="{DARK_INK}" letter-spacing="-0.035em">Prism</text>
-  <text x="70" y="396" font-family="{SANS}" font-size="25" font-weight="400" fill="{DARK_SUB}">Themes for the whole interface.</text>
-  <text x="70" y="438" font-family="{SANS}" font-size="16" font-weight="400" fill="{DARK_MUTED}">35 themes, 35 fonts, and frosted glass</text>
-  <text x="70" y="462" font-family="{SANS}" font-size="16" font-weight="400" fill="{DARK_MUTED}">shaders. Live edits with zero save impact.</text>
-  {pills}
+  <text x="62" y="366" font-family="{SANS}" font-size="116" font-weight="700" fill="{DARK_INK}" letter-spacing="-0.04em">Prism</text>
+  {spectrum_rule}
+  <text x="66" y="434" font-family="{SANS}" font-size="24" font-weight="400" fill="#B5BCC9">Themes for the whole interface.</text>
+  <text x="66" y="472" font-family="{SANS}" font-size="16" font-weight="400" fill="#8893A6">35 themes, 35 fonts, and custom corner frames.</text>
+  <text x="66" y="496" font-family="{SANS}" font-size="16" font-weight="400" fill="#8893A6">Instant edits with zero save impact.</text>
+  {left_meta}
 </svg>"""
 
 
@@ -358,8 +399,10 @@ def build_thumbnail_svg() -> str:
         f'<rect x="{cx + 22}" y="{cy + 114 + i * 26}" width="{(cw - 44) * pct:.1f}" height="12" rx="5" fill="{col}" opacity="0.94"/>'
         for i, (col, pct) in enumerate(need_bars)
     )
-    dots_svg = "".join(
-        f'<circle cx="{cx + 32 + i * 28}" cy="{cy + 206}" r="7.5" fill="{col}"/>'
+    swatches_svg = "".join(
+        f'<rect x="{cx + 22 + i * 26}" y="{cy + 197}" width="18" height="18" rx="3" fill="{col}"'
+        + (' stroke="#F3F4F5" stroke-width="1.6"' if i == len(SWATCH_COLORS) - 1 else "")
+        + "/>"
         for i, col in enumerate(SWATCH_COLORS)
     )
 
@@ -401,16 +444,16 @@ def build_thumbnail_svg() -> str:
   {styled_box_svg(cx, cy, cw, ch, "chamfered", "#151326", PRISM_VIOLET, sw=1.8, c=14, fill_opacity=0.90)}
   <path d="M{cx + 14},{cy + 1} H{cx + cw - 14}" stroke="#FFFFFF" stroke-width="1" opacity="0.24"/>
   <text x="{cx + 22}" y="{cy + 30}" font-family="{MONO}" font-size="11" font-weight="600" fill="#D8C9FF" letter-spacing="0.06em">THEME STUDIO</text>
-  <text x="{cx + cw - 22}" y="{cy + 30}" text-anchor="end" font-family="{MONO}" font-size="10" font-weight="600" fill="{PRISM_BRIGHT}">LIVE</text>
+  <text x="{cx + cw - 22}" y="{cy + 30}" text-anchor="end" font-family="{MONO}" font-size="10" font-weight="600" fill="{PRISM_BRIGHT}">#7A35E8</text>
   <line x1="{cx + 22}" y1="{cy + 40}" x2="{cx + cw - 22}" y2="{cy + 40}" stroke="#2A2546" stroke-width="1"/>
 
   <rect x="{cx + 22}" y="{cy + 52}" width="{cw - 44}" height="46" rx="7" fill="url(#pt-spectrum)"/>
   <rect x="{cx + 22}" y="{cy + 52}" width="{cw - 44}" height="46" rx="7" fill="url(#pt-hsv-val)" stroke="#3D465E" stroke-width="1"/>
-  <circle cx="{cx + cw - 52}" cy="{cy + 73}" r="8" fill="none" stroke="#FFFFFF" stroke-width="2.2"/>
-  <circle cx="{cx + cw - 52}" cy="{cy + 73}" r="4" fill="{PRISM_VIOLET}"/>
+  <rect x="{cx + cw - 55}" y="{cy + 48}" width="6" height="54" rx="1.5" fill="#151326"/>
+  <rect x="{cx + cw - 54}" y="{cy + 49}" width="4" height="52" rx="1" fill="#FFFFFF"/>
 
   {bars_svg}
-  {dots_svg}
+  {swatches_svg}
   <rect x="{cx + cw - 92}" y="{cy + 194}" width="70" height="24" rx="5" fill="{PRISM_VIOLET}"/>
   <text x="{cx + cw - 57}" y="{cy + 210}" text-anchor="middle" font-family="{MONO}" font-size="10" font-weight="600" fill="#FFFFFF">APPLY</text>
 
@@ -453,11 +496,6 @@ def build_section_header_svg(spec: PrismSectionSpec) -> str:
             f'<rect x="{cx + 18}" y="{cy + 22}" width="{"82" if focused else "64"}" height="10" rx="4" fill="{col}" opacity="{"1.0" if focused else "0.85"}"/>'
             f'<rect x="{cx + 18}" y="{cy + 46}" width="108" height="8" rx="4" fill="{"#3B465E" if focused else "#2A3346"}"/>'
             f'<rect x="{cx + 18}" y="{cy + 64}" width="84" height="8" rx="4" fill="{"#2F394F" if focused else "#232B3C"}"/>'
-            + (
-                f'<circle cx="{cx + 118}" cy="{cy + 27}" r="5" fill="{col}"/>'
-                if focused
-                else ""
-            )
         )
 
     return f"""<svg xmlns="http://www.w3.org/2000/svg" width="{BANNER_W}" height="{BANNER_H}" viewBox="0 0 {BANNER_W} {BANNER_H}">

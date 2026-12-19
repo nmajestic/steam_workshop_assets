@@ -279,64 +279,32 @@ def build_mod_icon_svg(
     )
 
 
-def pill_width(label: str, font_size: float = 11.0, pad: float = 26.0) -> int:
-    return max(76, int(math.ceil(len(label) * (font_size * 0.68) + pad)))
-
-
-def pill_svg(
+def meta_line_svg(
     x: float,
     y: float,
-    label: str,
+    items: Sequence[str],
     *,
-    fill: str = "#161B23",
-    stroke: str = "#2A3342",
-    text_color: str = "#D4DCE8",
-    h: int = 30,
-    font_size: float = 11.0,
-    letter_spacing: str = "0.04em",
-    rx: int = 6,
-    pad: float = 26.0,
-) -> tuple[str, int]:
-    w = pill_width(label, font_size=font_size, pad=pad)
-    svg = (
-        f'<g transform="translate({x:.1f},{y:.1f})">'
-        f'<rect x="0" y="0" width="{w}" height="{h}" rx="{rx}" '
-        f'fill="{fill}" stroke="{stroke}" stroke-width="1"/>'
-        f'<text x="{w / 2:.1f}" y="{h / 2 + font_size * 0.35:.1f}" '
-        f'text-anchor="middle" font-family="{MONO}" font-size="{font_size}" '
-        f'font-weight="600" fill="{text_color}" letter-spacing="{letter_spacing}">'
-        f"{esc(label)}</text></g>"
-    )
-    return svg, w
-
-
-def pill_row_svg(
-    x: float,
-    y: float,
-    specs: Sequence[tuple[str, str, str, str]],
-    *,
-    gap: float = 10.0,
-    h: int = 30,
-    font_size: float = 11.0,
-    pad: float = 26.0,
+    text_color: str = "#9DA4B2",
+    sep_color: str = "#475569",
+    accent_index: int | None = None,
+    accent_color: str | None = None,
+    font_size: float = 13.5,
 ) -> str:
-    cx = x
-    parts: list[str] = []
-    for label, fill, stroke, text_color in specs:
-        s, w = pill_svg(
-            cx,
-            y,
-            label,
-            fill=fill,
-            stroke=stroke,
-            text_color=text_color,
-            h=h,
-            font_size=font_size,
-            pad=pad,
-        )
-        parts.append(s)
-        cx += w + gap
-    return "".join(parts)
+    n = len(items)
+    norm_accent = (accent_index % n) if (accent_index is not None and n > 0) else None
+    sep = f'<tspan fill="{sep_color}">&#160;&#160;/&#160;&#160;</tspan>'
+    spans: list[str] = []
+    for idx, item in enumerate(items):
+        if norm_accent is not None and idx == norm_accent and accent_color:
+            spans.append(
+                f'<tspan fill="{accent_color}" font-weight="600">{esc(item)}</tspan>'
+            )
+        else:
+            spans.append(f'<tspan fill="{text_color}">{esc(item)}</tspan>')
+    return (
+        f'<text x="{x:.1f}" y="{y:.1f}" xml:space="preserve" font-family="{MONO}" '
+        f'font-size="{font_size}" font-weight="500">{sep.join(spans)}</text>'
+    )
 
 
 def corner_path(
@@ -404,10 +372,10 @@ def styled_box_svg(
             f'<rect x="{x:.1f}" y="{y:.1f}" width="{w:.1f}" height="{h:.1f}" '
             f'fill="{fill}" fill-opacity="{fill_opacity:.2f}" stroke="{stroke}" stroke-width="{sw}"/>'
             f'<path d="{flourish}" fill="none" stroke="{ac}" stroke-width="{max(1.4, sw * 1.1):.2f}"/>'
-            f'<circle cx="{x:.1f}" cy="{y:.1f}" r="2.2" fill="{ac}"/>'
-            f'<circle cx="{x2:.1f}" cy="{y:.1f}" r="2.2" fill="{ac}"/>'
-            f'<circle cx="{x2:.1f}" cy="{y2:.1f}" r="2.2" fill="{ac}"/>'
-            f'<circle cx="{x:.1f}" cy="{y2:.1f}" r="2.2" fill="{ac}"/>'
+            f'<polygon points="{x:.1f},{y - 2.6:.1f} {x + 2.6:.1f},{y:.1f} {x:.1f},{y + 2.6:.1f} {x - 2.6:.1f},{y:.1f}" fill="{ac}"/>'
+            f'<polygon points="{x2:.1f},{y - 2.6:.1f} {x2 + 2.6:.1f},{y:.1f} {x2:.1f},{y + 2.6:.1f} {x2 - 2.6:.1f},{y:.1f}" fill="{ac}"/>'
+            f'<polygon points="{x2:.1f},{y2 - 2.6:.1f} {x2 + 2.6:.1f},{y2:.1f} {x2:.1f},{y2 + 2.6:.1f} {x2 - 2.6:.1f},{y2:.1f}" fill="{ac}"/>'
+            f'<polygon points="{x:.1f},{y2 - 2.6:.1f} {x + 2.6:.1f},{y2:.1f} {x:.1f},{y2 + 2.6:.1f} {x - 2.6:.1f},{y2:.1f}" fill="{ac}"/>'
         )
     d = corner_path(x, y, w, h, style, c=c)
     return (

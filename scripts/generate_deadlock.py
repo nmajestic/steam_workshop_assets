@@ -27,8 +27,6 @@ from workshop_common import (
     BANNER_W,
     DARK_BG,
     DARK_INK,
-    DARK_MUTED,
-    DARK_PANEL,
     DARK_SUB,
     ICON_SIZE,
     MONO,
@@ -44,7 +42,7 @@ from workshop_common import (
     build_mod_icon_svg,
     check_assets,
     esc,
-    pill_row_svg,
+    meta_line_svg,
     render_svg,
 )
 
@@ -462,118 +460,175 @@ def _mod_icon_svg() -> str:
 
 
 def build_preview_svg() -> str:
-    mark_group = deadlock_logo(57, 144, 98, prefix="pv_lg")
-    pills = pill_row_svg(
-        70,
-        506,
-        (
-            ("2 AI FACTIONS", "#161B23", "#2A3342", "#D4DCE8"),
-            ("3 STORYTELLERS", "#161B23", "#2A3342", "#D4DCE8"),
-            ("6 SALVAGE ROBOTS", "#142324", OPTIC_TEAL, "#C4E6E8"),
-        ),
-        gap=10,
+    ground = "#101110"
+    cleave_x = 872
+    mark_group = deadlock_logo(64, 64, 84, prefix="pv_lg")
+    meta_line = meta_line_svg(
+        64,
+        650,
+        ("2 AI factions", "3 storytellers", "6 salvage robots"),
+        text_color="#9EA4A6",
+        sep_color="#3D4346",
+        accent_index=-1,
+        accent_color=OPTIC_TEAL,
+        font_size=13.0,
     )
 
-    px, py, pw, ph = 508, 60, 712, 600
-    hud_x, hud_y, hud_w, hud_h = px + 36, py + 372, pw - 72, 152
+    # Telemetry strip coordinates (unboxed, full right stage width)
+    tx0, tx1 = 520, 1220
+    tmid = 870
+    bar_x, bar_w = 608, 524
+    bal_x, bal_w = 622, 488
+    bal_mid = bal_x + bal_w // 2
+    needle_x = 848
+
+    # Subtle structural weld cross-marks along armor-plate seam hairlines (zero circles)
+    seam_ticks = "".join(
+        f'<path d="M{sx - 3},{sy} H{sx + 3} M{sx},{sy - 3} V{sy + 3}" '
+        'stroke="#2A2E2C" stroke-width="1" opacity="0.75"/>'
+        for sx, sy in (
+            (496, 64),
+            (496, 486),
+            (496, 656),
+            (64, 486),
+            (1220, 486),
+        )
+    )
 
     return f"""<svg xmlns="http://www.w3.org/2000/svg" width="{PREVIEW_W}" height="{PREVIEW_H}" viewBox="0 0 {PREVIEW_W} {PREVIEW_H}">
   <defs>
     {deadlock_logo_defs("pv_lg")}
-    {deadlock_logo_defs("pv_sm")}
-    <clipPath id="dl-panel-clip">
-      <rect x="{px}" y="{py}" width="{pw}" height="{ph}" rx="14" ry="14"/>
+    <clipPath id="dl-left-front">
+      <rect x="0" y="0" width="{cleave_x}" height="{PREVIEW_H}"/>
     </clipPath>
-    <radialGradient id="dl-glow-teal" cx="50%" cy="50%" r="55%">
-      <stop offset="0%" stop-color="{OPTIC_TEAL}" stop-opacity="0.28"/>
+    <clipPath id="dl-right-front">
+      <rect x="{cleave_x}" y="0" width="{PREVIEW_W - cleave_x}" height="{PREVIEW_H}"/>
+    </clipPath>
+    <radialGradient id="dl-wash-teal" cx="50%" cy="46%" r="54%">
+      <stop offset="0%" stop-color="{TEAL}" stop-opacity="0.34"/>
+      <stop offset="55%" stop-color="{TEAL}" stop-opacity="0.11"/>
+      <stop offset="100%" stop-color="{TEAL}" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="dl-wash-crim" cx="50%" cy="46%" r="54%">
+      <stop offset="0%" stop-color="{CRIMSON}" stop-opacity="0.38"/>
+      <stop offset="55%" stop-color="{CRIMSON}" stop-opacity="0.13"/>
+      <stop offset="100%" stop-color="{CRIMSON}" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="dl-core-teal" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="{OPTIC_TEAL}" stop-opacity="0.16"/>
       <stop offset="100%" stop-color="{OPTIC_TEAL}" stop-opacity="0"/>
     </radialGradient>
-    <radialGradient id="dl-glow-crim" cx="50%" cy="50%" r="55%">
-      <stop offset="0%" stop-color="{OPTIC_CRIMSON}" stop-opacity="0.28"/>
+    <radialGradient id="dl-core-crim" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="{OPTIC_CRIMSON}" stop-opacity="0.18"/>
       <stop offset="100%" stop-color="{OPTIC_CRIMSON}" stop-opacity="0"/>
     </radialGradient>
-    <pattern id="dl-grid" width="36" height="36" patternUnits="userSpaceOnUse">
-      <path d="M 36 0 L 0 0 0 36" fill="none" stroke="#181F29" stroke-width="1"/>
+    <linearGradient id="dl-fracture-line" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#3C4240" stop-opacity="0"/>
+      <stop offset="18%" stop-color="#5A615E" stop-opacity="0.78"/>
+      <stop offset="48%" stop-color="{OPTIC_HOT}" stop-opacity="0.92"/>
+      <stop offset="82%" stop-color="#5A615E" stop-opacity="0.74"/>
+      <stop offset="100%" stop-color="#3C4240" stop-opacity="0"/>
+    </linearGradient>
+    <filter id="dl-arc-glow" x="-60%" y="-60%" width="220%" height="220%">
+      <feGaussianBlur stdDeviation="4.5" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+    <pattern id="dl-caution-hatch" width="22" height="22" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+      <rect width="9" height="22" fill="{CERAMIC}"/>
     </pattern>
   </defs>
 
-  <rect width="{PREVIEW_W}" height="{PREVIEW_H}" fill="{DARK_BG}"/>
-  <ellipse cx="700" cy="300" rx="280" ry="260" fill="url(#dl-glow-teal)"/>
-  <ellipse cx="1040" cy="300" rx="280" ry="260" fill="url(#dl-glow-crim)"/>
+  <!-- Full-bleed weathered charcoal ground -->
+  <rect width="{PREVIEW_W}" height="{PREVIEW_H}" fill="{ground}"/>
 
-  <g clip-path="url(#dl-panel-clip)">
-    <rect x="{px}" y="{py}" width="{pw}" height="{ph}" fill="{DARK_PANEL}"/>
-    <rect x="{px}" y="{py}" width="{pw}" height="{ph}" fill="url(#dl-grid)"/>
-    <ellipse cx="{px + 185}" cy="{py + 210}" rx="230" ry="190" fill="url(#dl-glow-teal)"/>
-    <ellipse cx="{px + 527}" cy="{py + 210}" rx="230" ry="190" fill="url(#dl-glow-crim)"/>
-
-    <!-- Center front divider -->
-    <line x1="{px + 356}" y1="{py + 64}" x2="{px + 356}" y2="{py + 352}" stroke="#2A3342" stroke-width="1.5" stroke-dasharray="6 6"/>
-
-    <!-- Bastion & Breach salvaged robot busts -->
-    {_bastion_bust(px + 188, py + 192, scale=0.96)}
-    {_breach_bust(px + 524, py + 192, scale=0.96)}
-
-    <!-- Faction labels under busts -->
-    <rect x="{px + 104}" y="{py + 330}" width="168" height="24" rx="5" fill="#101B1C" stroke="{TEAL}" stroke-width="1"/>
-    <text x="{px + 188}" y="{py + 346}" text-anchor="middle" font-family="{MONO}" font-size="9.5" font-weight="600" fill="{OPTIC_TEAL}" letter-spacing="0.06em">BASTION · PRESERVE</text>
-    <rect x="{px + 440}" y="{py + 330}" width="168" height="24" rx="5" fill="#1D1211" stroke="{CRIMSON}" stroke-width="1"/>
-    <text x="{px + 524}" y="{py + 346}" text-anchor="middle" font-family="{MONO}" font-size="9.5" font-weight="600" fill="{OPTIC_CRIMSON}" letter-spacing="0.06em">BREACH · TEARDOWN</text>
-
-    <!-- Center split emblem node -->
-    <circle cx="{px + 356}" cy="{py + 196}" r="36" fill="{DARK_PANEL}" stroke="#2C3646" stroke-width="1.5"/>
-    {deadlock_logo(px + 328, py + 168, 56, jam=0.14, prefix="pv_sm")}
-
-    <!-- War HUD card -->
-    <rect x="{hud_x}" y="{hud_y}" width="{hud_w}" height="{hud_h}" rx="12" fill="#121720" fill-opacity="0.94" stroke="#2D3748" stroke-width="1.2"/>
-    <rect x="{hud_x}" y="{hud_y}" width="{hud_w // 2}" height="3" rx="1.5" fill="{OPTIC_TEAL}"/>
-    <rect x="{hud_x + hud_w // 2}" y="{hud_y}" width="{hud_w // 2}" height="3" rx="1.5" fill="{OPTIC_CRIMSON}"/>
-    <text x="{hud_x + 22}" y="{hud_y + 28}" font-family="{MONO}" font-size="10.5" font-weight="600" fill="{DARK_INK}" letter-spacing="0.06em">WAR CHESTS &amp; SECTOR BALANCE</text>
-    <text x="{hud_x + hud_w - 22}" y="{hud_y + 28}" text-anchor="end" font-family="{MONO}" font-size="10" font-weight="600" fill="{OCHRE}" letter-spacing="0.05em">RELAY POD · PHASE II</text>
-    <line x1="{hud_x + 22}" y1="{hud_y + 39}" x2="{hud_x + hud_w - 22}" y2="{hud_y + 39}" stroke="#242C3A" stroke-width="1"/>
-
-    <!-- Bastion chest bar -->
-    <text x="{hud_x + 22}" y="{hud_y + 64}" font-family="{MONO}" font-size="10" font-weight="600" fill="{OPTIC_TEAL}" letter-spacing="0.05em">BASTION</text>
-    <rect x="{hud_x + 98}" y="{hud_y + 54}" width="424" height="12" rx="4" fill="#1A222D"/>
-    <rect x="{hud_x + 98}" y="{hud_y + 54}" width="318" height="12" rx="4" fill="{OPTIC_TEAL}"/>
-    <text x="{hud_x + hud_w - 22}" y="{hud_y + 64}" text-anchor="end" font-family="{MONO}" font-size="10" font-weight="600" fill="#D5DCE6">740 PTS</text>
-
-    <!-- Breach chest bar -->
-    <text x="{hud_x + 22}" y="{hud_y + 92}" font-family="{MONO}" font-size="10" font-weight="600" fill="{OPTIC_CRIMSON}" letter-spacing="0.05em">BREACH</text>
-    <rect x="{hud_x + 98}" y="{hud_y + 82}" width="424" height="12" rx="4" fill="#1A222D"/>
-    <rect x="{hud_x + 98}" y="{hud_y + 82}" width="292" height="12" rx="4" fill="{OPTIC_CRIMSON}"/>
-    <text x="{hud_x + hud_w - 22}" y="{hud_y + 92}" text-anchor="end" font-family="{MONO}" font-size="10" font-weight="600" fill="#D5DCE6">690 PTS</text>
-
-    <!-- Sector control balance meter -->
-    <text x="{hud_x + 22}" y="{hud_y + 128}" font-family="{MONO}" font-size="9" fill="{DARK_MUTED}" letter-spacing="0.05em">BREACH -1.0</text>
-    <rect x="{hud_x + 122}" y="{hud_y + 120}" width="394" height="8" rx="4" fill="#1A222D"/>
-    <rect x="{hud_x + 122}" y="{hud_y + 120}" width="174" height="8" rx="4" fill="{CRIMSON}"/>
-    <rect x="{hud_x + 296}" y="{hud_y + 120}" width="220" height="8" rx="4" fill="{TEAL}"/>
-    <line x1="{hud_x + 319}" y1="{hud_y + 114}" x2="{hud_x + 319}" y2="{hud_y + 134}" stroke="{DARK_INK}" stroke-width="2" opacity="0.65"/>
-    <circle cx="{hud_x + 296}" cy="{hud_y + 124}" r="6.5" fill="{OPTIC_HOT}" stroke="{DARK_BG}" stroke-width="2"/>
-    <text x="{hud_x + hud_w - 22}" y="{hud_y + 128}" text-anchor="end" font-family="{MONO}" font-size="9" fill="{DARK_MUTED}" letter-spacing="0.05em">BASTION +1.0</text>
-
-    <!-- Top badge -->
-    <rect x="{px + 18}" y="{py + 18}" width="276" height="28" rx="6" fill="#0B0E12" fill-opacity="0.90" stroke="#2E3648" stroke-width="1"/>
-    <circle cx="{px + 33}" cy="{py + 32}" r="4.5" fill="{OPTIC_TEAL}"/>
-    <circle cx="{px + 45}" cy="{py + 32}" r="4.5" fill="{OPTIC_CRIMSON}"/>
-    <text x="{px + 58}" y="{py + 36}" font-family="{MONO}" font-size="10.5" font-weight="600" fill="{DARK_INK}" letter-spacing="0.06em">CROSSFIRE · WAR DIRECTOR</text>
-
-    <!-- Bottom badge -->
-    <rect x="{px + 18}" y="{py + ph - 46}" width="376" height="28" rx="6" fill="#0B0E12" fill-opacity="0.90" stroke="#2E3648" stroke-width="1"/>
-    <circle cx="{px + 34}" cy="{py + ph - 32}" r="4" fill="{OPTIC_TEAL}"/>
-    <circle cx="{px + 46}" cy="{py + ph - 32}" r="4" fill="{OCHRE}"/>
-    <circle cx="{px + 58}" cy="{py + ph - 32}" r="4" fill="{OPTIC_CRIMSON}"/>
-    <text x="{px + 72}" y="{py + ph - 28}" font-family="{MONO}" font-size="10" fill="#D5DCE6" letter-spacing="0.05em">SKIRMISHES · INSPECTIONS · DUELS · BIOTECH</text>
+  <!-- Split-front atmospheric washes cleaved cleanly at x=872 -->
+  <g clip-path="url(#dl-left-front)">
+    <ellipse cx="720" cy="274" rx="340" ry="310" fill="url(#dl-wash-teal)"/>
+    <ellipse cx="688" cy="242" rx="185" ry="175" fill="url(#dl-core-teal)"/>
   </g>
-  <rect x="{px}" y="{py}" width="{pw}" height="{ph}" rx="14" ry="14" fill="none" stroke="{BANNER_BORDER}" stroke-width="1.2"/>
+  <g clip-path="url(#dl-right-front)">
+    <ellipse cx="1024" cy="274" rx="340" ry="310" fill="url(#dl-wash-crim)"/>
+    <ellipse cx="1056" cy="242" rx="185" ry="175" fill="url(#dl-core-crim)"/>
+  </g>
 
+  <!-- Faint diagonal caution hatching in upper-right corner -->
+  <polygon points="1040,0 1280,0 1280,240" fill="url(#dl-caution-hatch)" opacity="0.05"/>
+
+  <!-- Whisper-subtle riveted armor-plate seam hairlines -->
+  <g stroke="#1C1F1E" stroke-width="1">
+    <line x1="0" y1="486" x2="{PREVIEW_W}" y2="486" opacity="0.72"/>
+    <line x1="496" y1="0" x2="496" y2="{PREVIEW_H}" opacity="0.65"/>
+    <line x1="0" y1="184" x2="496" y2="184" opacity="0.45"/>
+    <line x1="496" y1="64" x2="{PREVIEW_W}" y2="64" opacity="0.42"/>
+  </g>
+  {seam_ticks}
+
+  <!-- Crisp vertical battlefront fracture line at x=872 (y=64..468) -->
+  <line x1="{cleave_x}" y1="64" x2="{cleave_x}" y2="468" stroke="url(#dl-fracture-line)" stroke-width="1.6"/>
+  <line x1="{cleave_x - 3}" y1="118" x2="{cleave_x - 3}" y2="412" stroke="{OPTIC_TEAL}" stroke-width="1" opacity="0.16"/>
+  <line x1="{cleave_x + 3}" y1="118" x2="{cleave_x + 3}" y2="412" stroke="{OPTIC_CRIMSON}" stroke-width="1" opacity="0.16"/>
+
+  <!-- Jagged amber-white plasma arc across the fracture (y=235..265) -->
+  <g filter="url(#dl-arc-glow)" fill="none" stroke-linecap="square" stroke-linejoin="miter">
+    <path d="M846,246 L860,238 L868,254 L876,236 L885,259 L898,248" stroke="{AMBER}" stroke-width="5.2" opacity="0.65"/>
+    <path d="M848,246 L860,238 L868,254 L876,236 L885,259 L896,248" stroke="{OPTIC_HOT}" stroke-width="2.4"/>
+    <path d="M858,263 L868,254 L879,264" stroke="{OPTIC_HOT}" stroke-width="1.4" opacity="0.82"/>
+  </g>
+
+  <!-- Oversized Custodian salvage confrontation busts -->
+  {_bastion_bust(688, 252, scale=1.18)}
+  {_breach_bust(1056, 252, scale=1.18)}
+
+  <!-- Unboxed stenciled unit designations (y=432..468) -->
+  <rect x="670" y="426" width="36" height="3" fill="{OPTIC_TEAL}"/>
+  <text x="688" y="447" text-anchor="middle" font-family="{MONO}" font-size="14" font-weight="700" fill="{OPTIC_TEAL}" letter-spacing="0.14em">BASTION</text>
+  <text x="688" y="467" text-anchor="middle" font-family="{SANS}" font-size="13.5" font-weight="400" fill="#9AA6A8">Preserve</text>
+
+  <rect x="1038" y="426" width="36" height="3" fill="{OPTIC_CRIMSON}"/>
+  <text x="1056" y="447" text-anchor="middle" font-family="{MONO}" font-size="14" font-weight="700" fill="{OPTIC_CRIMSON}" letter-spacing="0.14em">BREACH</text>
+  <text x="1056" y="467" text-anchor="middle" font-family="{SANS}" font-size="13.5" font-weight="400" fill="#A89592">Teardown</text>
+
+  <!-- Unboxed Industrial War-Front Telemetry Strip (x=520..1220, y=506..660) -->
+  <rect x="{tx0}" y="506" width="{tmid - tx0}" height="2" fill="{OPTIC_TEAL}"/>
+  <rect x="{tmid}" y="506" width="{tx1 - tmid}" height="2" fill="{OPTIC_CRIMSON}"/>
+
+  <text x="{tx0}" y="534" font-family="{SANS}" font-size="15" font-weight="600" fill="{CERAMIC_HI}">War chests &amp; sector balance</text>
+  <text x="{tx1}" y="534" text-anchor="end" font-family="{MONO}" font-size="13" font-weight="500" fill="{OCHRE}">Relay pod&#160;&#160;/&#160;&#160;Phase II</text>
+  <line x1="{tx0}" y1="546" x2="{tx1}" y2="546" stroke="#222625" stroke-width="1"/>
+
+  <!-- Bastion war-chest bar -->
+  <text x="{tx0}" y="573" font-family="{SANS}" font-size="14" font-weight="600" fill="{OPTIC_TEAL}">Bastion</text>
+  <rect x="{bar_x}" y="564" width="{bar_w}" height="10" rx="1" fill="#1B1F1E"/>
+  <rect x="{bar_x}" y="564" width="388" height="10" rx="1" fill="{OPTIC_TEAL}"/>
+  <text x="{tx1}" y="573" text-anchor="end" font-family="{MONO}" font-size="13.5" font-weight="600" fill="{CERAMIC}">740 pts</text>
+
+  <!-- Breach war-chest bar -->
+  <text x="{tx0}" y="605" font-family="{SANS}" font-size="14" font-weight="600" fill="{OPTIC_CRIMSON}">Breach</text>
+  <rect x="{bar_x}" y="596" width="{bar_w}" height="10" rx="1" fill="#1B1F1E"/>
+  <rect x="{bar_x}" y="596" width="362" height="10" rx="1" fill="{OPTIC_CRIMSON}"/>
+  <text x="{tx1}" y="605" text-anchor="end" font-family="{MONO}" font-size="13.5" font-weight="600" fill="{CERAMIC}">690 pts</text>
+
+  <!-- Tug-of-war Sector Balance meter -->
+  <text x="{tx0}" y="642" font-family="{MONO}" font-size="13" font-weight="500" fill="#A89592">Breach -1.0</text>
+  <rect x="{bal_x}" y="634" width="{bal_w}" height="8" rx="1" fill="#1B1F1E"/>
+  <rect x="{bal_x}" y="634" width="{needle_x - bal_x}" height="8" rx="1" fill="{CRIMSON}"/>
+  <rect x="{needle_x}" y="634" width="{bal_x + bal_w - needle_x}" height="8" rx="1" fill="{TEAL}"/>
+  <line x1="{bal_mid}" y1="628" x2="{bal_mid}" y2="648" stroke="#6E7270" stroke-width="1.5"/>
+  <polygon points="{needle_x},627 {needle_x + 8},638 {needle_x},649 {needle_x - 8},638" fill="{OPTIC_HOT}" stroke="{ground}" stroke-width="2" stroke-linejoin="miter"/>
+  <text x="{tx1}" y="642" text-anchor="end" font-family="{MONO}" font-size="13" font-weight="500" fill="#9AA6A8">Bastion +1.0</text>
+
+  <!-- Editorial title lockup (Left Field, x=64..464) -->
   {mark_group}
-  <text x="66" y="346" font-family="{SANS}" font-size="84" font-weight="600" fill="{DARK_INK}" letter-spacing="-0.035em">Deadlock</text>
-  <text x="70" y="396" font-family="{SANS}" font-size="25" font-weight="400" fill="{DARK_SUB}">Two halves of an AI at war.</text>
-  <text x="70" y="438" font-family="{SANS}" font-size="16" font-weight="400" fill="{DARK_MUTED}">Bastion preserves. Breach tears down.</text>
-  <text x="70" y="462" font-family="{SANS}" font-size="16" font-weight="400" fill="{DARK_MUTED}">Your colony sits in the crossfire.</text>
-  {pills}
+  <text x="62" y="366" font-family="{SANS}" font-size="96" font-weight="700" fill="#F1EFEA" letter-spacing="-0.04em">Deadlock</text>
+  <rect x="64" y="390" width="28" height="4" fill="{OPTIC_TEAL}"/>
+  <rect x="96" y="390" width="28" height="4" fill="{OPTIC_CRIMSON}"/>
+  <text x="64" y="434" font-family="{SANS}" font-size="24" font-weight="400" fill="#C0C2BF">Two halves of an AI at war.</text>
+  <text x="64" y="472" font-family="{SANS}" font-size="16" font-weight="400" fill="#8A8F92">Bastion preserves. Breach tears down.</text>
+  <text x="64" y="496" font-family="{SANS}" font-size="16" font-weight="400" fill="#8A8F92">Your colony sits in the crossfire.</text>
+  {meta_line}
 </svg>"""
 
 
@@ -619,10 +674,10 @@ def build_thumbnail_svg() -> str:
   <!-- Sector control bar -->
   <rect x="200" y="408" width="282" height="66" rx="10" fill="#121720" fill-opacity="0.94" stroke="#2D3748" stroke-width="1.5"/>
   <text x="218" y="431" font-family="{MONO}" font-size="9.5" font-weight="600" fill="{DARK_SUB}" letter-spacing="0.06em">SECTOR CONTROL</text>
-  <text x="464" y="431" text-anchor="end" font-family="{MONO}" font-size="9.5" font-weight="600" fill="{OCHRE}">LIVE</text>
+  <text x="464" y="431" text-anchor="end" font-family="{MONO}" font-size="9.5" font-weight="600" fill="{OCHRE}">PHASE II</text>
   <rect x="218" y="446" width="128" height="12" rx="4" fill="{OPTIC_TEAL}"/>
   <rect x="346" y="446" width="118" height="12" rx="4" fill="{OPTIC_CRIMSON}"/>
-  <circle cx="346" cy="452" r="7.5" fill="{OPTIC_HOT}" stroke="{DARK_BG}" stroke-width="2"/>
+  <polygon points="346,443 355,452 346,461 337,452" fill="{OPTIC_HOT}" stroke="{DARK_BG}" stroke-width="2" stroke-linejoin="miter"/>
 
   <rect width="{w}" height="{h}" fill="url(#d-th-tl)"/>
   {deadlock_logo(28, 28, 104, prefix="th")}
@@ -684,7 +739,7 @@ def build_section_header_svg(spec: DeadlockSectionSpec) -> str:
     <rect x="{track_x}" y="{track_y}" width="{track_w}" height="28" rx="8" fill="#121720" fill-opacity="0.92" stroke="#2A3342" stroke-width="1.6"/>
     <rect x="{track_x + 12}" y="{track_y + 9}" width="{max(20.0, pip_x - track_x - 12):.1f}" height="10" rx="5" fill="{OPTIC_TEAL}"/>
     <rect x="{pip_x:.1f}" y="{track_y + 9}" width="{max(20.0, track_x + track_w - 12 - pip_x):.1f}" height="10" rx="5" fill="{OPTIC_CRIMSON}"/>
-    <circle cx="{pip_x:.1f}" cy="{track_y + 14}" r="11" fill="{OPTIC_HOT}" stroke="{DARK_BG}" stroke-width="3"/>
+    <polygon points="{pip_x:.1f},{track_y + 1} {pip_x + 12:.1f},{track_y + 14} {pip_x:.1f},{track_y + 27} {pip_x - 12:.1f},{track_y + 14}" fill="{OPTIC_HOT}" stroke="{DARK_BG}" stroke-width="3" stroke-linejoin="miter"/>
     <rect x="0" y="0" width="1380" height="{BANNER_H}" fill="url(#{p}_fade)"/>
     <rect x="108" y="136" width="8" height="51" rx="4" fill="{OPTIC_TEAL}"/>
     <rect x="108" y="191" width="8" height="51" rx="4" fill="{OPTIC_CRIMSON}"/>
@@ -726,7 +781,7 @@ def build_card_svg() -> str:
     <ellipse cx="2160" cy="192" rx="330" ry="210" fill="url(#cd-crim)"/>
     {bars}
     <line x1="1950" y1="68" x2="1950" y2="316" stroke="#2D3748" stroke-width="2.5" stroke-dasharray="8 8"/>
-    <circle cx="1950" cy="192" r="14" fill="{OPTIC_HOT}" stroke="{DARK_BG}" stroke-width="4"/>
+    <polygon points="1950,174 1966,192 1950,210 1934,192" fill="{OPTIC_HOT}" stroke="{DARK_BG}" stroke-width="4" stroke-linejoin="miter"/>
     <rect x="1408" y="0" width="520" height="{BANNER_H}" fill="url(#cd-fade)"/>
     {mark_group}
     <text x="580" y="188" font-family="{SANS}" font-size="105" font-weight="600" fill="{DARK_INK}" letter-spacing="-0.035em">Deadlock</text>

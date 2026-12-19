@@ -24,7 +24,6 @@ from workshop_common import (
     DARK_BG,
     DARK_INK,
     DARK_MUTED,
-    DARK_PANEL,
     DARK_SUB,
     ICON_SIZE,
     MONO,
@@ -42,7 +41,7 @@ from workshop_common import (
     esc,
     iso_poly,
     iso_pt,
-    pill_row_svg,
+    meta_line_svg,
     render_svg,
 )
 
@@ -182,36 +181,110 @@ def _iso_cell(
     )
 
 
+def _iso_wall_strip(
+    cx: float,
+    cy: float,
+    u0: float,
+    v0: float,
+    u1: float,
+    v1: float,
+    z: float,
+    wall_h: float,
+    *,
+    tile_w: float,
+    tile_h: float,
+    fill: str = "#94A3B8",
+    fill_op: float = 0.14,
+    stroke: str = "#CBD5E1",
+    sw: float = 1.2,
+    stroke_op: float = 0.72,
+) -> str:
+    b0 = iso_pt(cx, cy, u0, v0, z, tile_w=tile_w, tile_h=tile_h)
+    b1 = iso_pt(cx, cy, u1, v1, z, tile_w=tile_w, tile_h=tile_h)
+    t1 = (b1[0], b1[1] - wall_h)
+    t0 = (b0[0], b0[1] - wall_h)
+    return (
+        f'<polygon points="{iso_poly((b0, b1, t1, t0))}" fill="{fill}" fill-opacity="{fill_op:.2f}"/>'
+        f'<polyline points="{iso_poly((b0, t0, t1, b1))}" fill="none" stroke="{stroke}" '
+        f'stroke-width="{sw}" stroke-opacity="{stroke_op:.2f}" stroke-linejoin="miter"/>'
+    )
+
+
+def _iso_diamond_collar(
+    cx: float,
+    cy: float,
+    u: float,
+    v: float,
+    z: float,
+    *,
+    tile_w: float,
+    tile_h: float,
+) -> str:
+    outer = (
+        iso_pt(cx, cy, u - 0.18, v - 0.18, z, tile_w=tile_w, tile_h=tile_h),
+        iso_pt(cx, cy, u + 0.18, v - 0.18, z, tile_w=tile_w, tile_h=tile_h),
+        iso_pt(cx, cy, u + 0.18, v + 0.18, z, tile_w=tile_w, tile_h=tile_h),
+        iso_pt(cx, cy, u - 0.18, v + 0.18, z, tile_w=tile_w, tile_h=tile_h),
+    )
+    inner = (
+        iso_pt(cx, cy, u - 0.08, v - 0.08, z, tile_w=tile_w, tile_h=tile_h),
+        iso_pt(cx, cy, u + 0.08, v - 0.08, z, tile_w=tile_w, tile_h=tile_h),
+        iso_pt(cx, cy, u + 0.08, v + 0.08, z, tile_w=tile_w, tile_h=tile_h),
+        iso_pt(cx, cy, u - 0.08, v + 0.08, z, tile_w=tile_w, tile_h=tile_h),
+    )
+    return (
+        f'<polygon points="{iso_poly(outer)}" fill="#12161E" stroke="{DEPTH_BRIGHT}" stroke-width="1.5"/>'
+        f'<polygon points="{iso_poly(inner)}" fill="{DEPTH_ORANGE}"/>'
+    )
+
+
 def build_preview_svg() -> str:
-    mark_group = depth_logo_a(57, 144, 98)
-    pills = pill_row_svg(
-        70,
-        506,
-        (
-            ("9 Z-LEVELS", "#161B23", "#2A3342", "#D4DCE8"),
-            ("-3 TO +5", "#161B23", "#2A3342", "#D4DCE8"),
-            ("SEE-THROUGH", "#2B180C", DEPTH_ORANGE, DEPTH_BRIGHT),
-        ),
-        gap=10,
+    mark_group = depth_logo_a(68, 64, 68)
+    meta_line = meta_line_svg(
+        68,
+        650,
+        ("9 Z-levels", "-3 to +5", "See-through voids"),
+        text_color="#A1AAB8",
+        sep_color="#3E4656",
+        accent_index=-1,
+        accent_color=DEPTH_BRIGHT,
     )
 
-    px, py, pw, ph = 508, 60, 712, 600
-    cx, cy = px + 322, py + 244
-    tw, th = 48.0, 24.0
+    cx, cy = 872.0, 264.0
+    tw, th = 54.0, 27.0
+    thickness = 12.0
     z_levels = (
-        (-2, -148.0, "#12161F", "#333D4F", "#1F2633", "#090C11", 1.2, "DEEP CAVERN"),
-        (-1, -74.0, "#1A212D", "#434F63", "#263040", "#0E1219", 1.3, "BASEMENT"),
-        (0, 0.0, "#263040", "#94A3B8", "#36445A", "#151B24", 1.9, "SURFACE"),
-        (1, 74.0, "#212A39", "#55647B", "#313D50", "#111722", 1.4, "SECOND FLOOR"),
-        (2, 148.0, "#2A3548", "#6C7D96", "#39465C", "#161E2B", 1.4, "UPPER LOFT"),
+        (-2, -176.0, "#171416", "#4D413D", "#292222", "#0D0A0B", 1.3, "Deep cavern"),
+        (-1, -88.0, "#1B222F", "#4B5A70", "#2A3446", "#0F131B", 1.4, "Basement"),
+        (0, 0.0, "#263244", "#94A3B8", "#384760", "#151C27", 2.2, "Surface"),
+        (1, 88.0, "#212B3B", "#5B6D86", "#313F54", "#121823", 1.5, "Second floor"),
+        (2, 176.0, "#2B374C", "#788CA8", "#3C4B64", "#17202E", 1.5, "Upper loft"),
     )
 
-    s_bot = iso_pt(cx, cy, 2.5, 2.5, -148.0, tile_w=tw, tile_h=th)
-    s_top = iso_pt(cx, cy, 2.5, 2.5, 148.0, tile_w=tw, tile_h=th)
-    r_bot = iso_pt(cx, cy, 0.5, 3.5, -148.0, tile_w=tw, tile_h=th)
-    r_top = iso_pt(cx, cy, 0.5, 3.5, 148.0, tile_w=tw, tile_h=th)
+    datum_rules: list[str] = []
+    for lvl, z, *_ in z_levels:
+        ly = iso_pt(cx, cy, 0, 5, z, tile_w=tw, tile_h=th)[1]
+        grad_id = "da-datum-zero" if lvl == 0 else ("da-datum-deep" if lvl == -2 else "da-datum-std")
+        sw = 1.2 if lvl == 0 else 1.0
+        datum_rules.append(
+            f'<line x1="0" y1="{ly:.1f}" x2="{PREVIEW_W}" y2="{ly:.1f}" '
+            f'stroke="url(#{grad_id})" stroke-width="{sw}"/>'
+        )
+
+    axis_lines = (
+        f'<line x1="{cx:.1f}" y1="0" x2="{cx:.1f}" y2="{PREVIEW_H}" stroke="#334155" stroke-width="1" opacity="0.16"/>'
+        f'<line x1="{cx - 135:.1f}" y1="0" x2="{cx - 135:.1f}" y2="{PREVIEW_H}" stroke="#334155" stroke-width="1" opacity="0.09"/>'
+        f'<line x1="{cx + 135:.1f}" y1="0" x2="{cx + 135:.1f}" y2="{PREVIEW_H}" stroke="#334155" stroke-width="1" opacity="0.09"/>'
+        f'<line x1="624" y1="96" x2="624" y2="624" stroke="#334155" stroke-width="1" opacity="0.12"/>'
+    )
+
+    s_bot = iso_pt(cx, cy, 2.5, 2.5, -176.0, tile_w=tw, tile_h=th)
+    s_top = iso_pt(cx, cy, 2.5, 2.5, 176.0, tile_w=tw, tile_h=th)
+    r_bot = iso_pt(cx, cy, 0.5, 3.5, -176.0, tile_w=tw, tile_h=th)
+    r_top = iso_pt(cx, cy, 0.5, 3.5, 176.0, tile_w=tw, tile_h=th)
 
     layers_svg: list[str] = []
+    callouts_svg: list[str] = []
     for lvl, z, fill, stroke, gstroke, sfill, sw, tag in z_levels:
         slab = _iso_slab(
             cx,
@@ -221,147 +294,242 @@ def build_preview_svg() -> str:
             stroke,
             grid_stroke=gstroke,
             side_fill=sfill,
-            thickness=10.0,
+            thickness=thickness,
             tile_w=tw,
             tile_h=th,
             cols=5,
             rows=5,
             sw=sw,
-            fill_op=0.88 if lvl != 0 else 0.94,
+            fill_op=0.90 if lvl != 0 else 0.95,
         )
         extra = ""
         if lvl == -2:
             extra += _iso_cell(
-                cx, cy, 1, 1, z, DEPTH_ORANGE, DEPTH_BRIGHT, tile_w=tw, tile_h=th, fill_op=0.30, sw=1.1
+                cx, cy, 1, 1, z, DEPTH_ORANGE, DEPTH_BRIGHT, tile_w=tw, tile_h=th, fill_op=0.34, sw=1.2
             )
             extra += _iso_cell(
-                cx, cy, 2, 1, z, DEPTH_ORANGE, DEPTH_BRIGHT, tile_w=tw, tile_h=th, fill_op=0.22, sw=1.0
+                cx, cy, 2, 1, z, DEPTH_ORANGE, DEPTH_BRIGHT, tile_w=tw, tile_h=th, fill_op=0.24, sw=1.0
             )
             extra += _iso_cell(
-                cx, cy, 3, 2, z, DEPTH_ORANGE, DEPTH_BRIGHT, tile_w=tw, tile_h=th, fill_op=0.18, sw=0.9
+                cx, cy, 3, 2, z, DEPTH_ORANGE, DEPTH_BRIGHT, tile_w=tw, tile_h=th, fill_op=0.22, sw=1.0
+            )
+            extra += _iso_cell(
+                cx, cy, 1, 3, z, DEPTH_ORANGE, DEPTH_BRIGHT, tile_w=tw, tile_h=th, fill_op=0.16, sw=0.9
             )
         elif lvl == -1:
             extra += _iso_cell(
-                cx, cy, 0, 1, z, "#334155", "#64748B", tile_w=tw, tile_h=th, fill_op=0.55
+                cx, cy, 0, 1, z, "#334257", "#7486A0", tile_w=tw, tile_h=th, fill_op=0.62, sw=1.1
             )
             extra += _iso_cell(
-                cx, cy, 1, 3, z, "#334155", "#64748B", tile_w=tw, tile_h=th, fill_op=0.55
+                cx, cy, 0, 2, z, "#334257", "#7486A0", tile_w=tw, tile_h=th, fill_op=0.48, sw=1.0
+            )
+            extra += _iso_cell(
+                cx, cy, 1, 3, z, "#334257", "#7486A0", tile_w=tw, tile_h=th, fill_op=0.62, sw=1.1
+            )
+            extra += _iso_cell(
+                cx, cy, 2, 3, z, "#334257", "#7486A0", tile_w=tw, tile_h=th, fill_op=0.48, sw=1.0
             )
         elif lvl == 0:
             extra += _iso_cell(
-                cx, cy, 3, 3, z, "#2F4A3E", "#4ADE80", tile_w=tw, tile_h=th, fill_op=0.36, sw=1.0
+                cx, cy, 3, 3, z, "#25493C", "#4ADE80", tile_w=tw, tile_h=th, fill_op=0.44, sw=1.1
             )
             extra += _iso_cell(
-                cx, cy, 4, 3, z, "#2F4A3E", "#4ADE80", tile_w=tw, tile_h=th, fill_op=0.26, sw=0.9
+                cx, cy, 4, 3, z, "#25493C", "#4ADE80", tile_w=tw, tile_h=th, fill_op=0.34, sw=1.0
+            )
+            extra += _iso_cell(
+                cx, cy, 4, 2, z, "#25493C", "#4ADE80", tile_w=tw, tile_h=th, fill_op=0.26, sw=0.9
+            )
+            extra += _iso_cell(
+                cx, cy, 3, 1, z, "#38BDF8", "#38BDF8", tile_w=tw, tile_h=th, fill_op=0.08, sw=0.8
+            )
+            extra += _iso_cell(
+                cx, cy, 3, 2, z, "#38BDF8", "#38BDF8", tile_w=tw, tile_h=th, fill_op=0.10, sw=0.8
+            )
+            extra += _iso_wall_strip(
+                cx, cy, 0.0, 3.0, 3.0, 3.0, z, 15.0, tile_w=tw, tile_h=th, fill_op=0.16, stroke_op=0.78
+            )
+            extra += _iso_wall_strip(
+                cx, cy, 3.0, 3.0, 3.0, 3.85, z, 15.0, tile_w=tw, tile_h=th, fill_op=0.19, stroke_op=0.84
+            )
+            extra += _iso_wall_strip(
+                cx, cy, 3.0, 4.35, 3.0, 5.0, z, 15.0, tile_w=tw, tile_h=th, fill_op=0.19, stroke_op=0.84
             )
         elif lvl == 1:
             extra += _iso_cell(
-                cx, cy, 3, 1, z, "#080B10", "#38BDF8", tile_w=tw, tile_h=th, fill_op=0.92, sw=1.2
+                cx, cy, 3, 1, z, "#080B10", "#38BDF8", tile_w=tw, tile_h=th, fill_op=0.94, sw=1.5
             )
             extra += _iso_cell(
-                cx, cy, 3, 2, z, "#080B10", "#38BDF8", tile_w=tw, tile_h=th, fill_op=0.92, sw=1.2
+                cx, cy, 3, 2, z, "#080B10", "#38BDF8", tile_w=tw, tile_h=th, fill_op=0.94, sw=1.5
             )
         elif lvl == 2:
             extra += _iso_cell(
-                cx, cy, 4, 0, z, "#38475F", "#94A3B8", tile_w=tw, tile_h=th, fill_op=0.55
+                cx, cy, 4, 0, z, "#3A4B65", "#94A3B8", tile_w=tw, tile_h=th, fill_op=0.58, sw=1.1
+            )
+            extra += _iso_cell(
+                cx, cy, 3, 0, z, "#33425A", "#7C8FA9", tile_w=tw, tile_h=th, fill_op=0.42, sw=1.0
+            )
+            extra += _iso_wall_strip(
+                cx, cy, 0.0, 0.0, 5.0, 0.0, z, 7.0, tile_w=tw, tile_h=th,
+                fill="#8FA2BC", fill_op=0.16, stroke="#94A3B8", sw=1.2, stroke_op=0.78,
+            )
+            extra += _iso_wall_strip(
+                cx, cy, 0.0, 0.0, 0.0, 5.0, z, 7.0, tile_w=tw, tile_h=th,
+                fill="#8FA2BC", fill_op=0.11, stroke="#94A3B8", sw=1.2, stroke_op=0.72,
             )
 
         extra += _iso_cell(
-            cx, cy, 2, 2, z, DEPTH_ORANGE, DEPTH_BRIGHT, tile_w=tw, tile_h=th, fill_op=0.38, sw=1.4
-        )
-        lp = iso_pt(cx, cy, 0, 2.5, z, tile_w=tw, tile_h=th)
-        z_str = f"+{lvl}" if lvl > 0 else f"{lvl}"
-        lbl_col = DEPTH_BRIGHT if lvl == -2 else ("#F3F4F5" if lvl == 0 else "#94A3B8")
-        extra += (
-            f'<line x1="{lp[0] - 8:.1f}" y1="{lp[1]:.1f}" x2="{px + 126:.1f}" y2="{lp[1]:.1f}" '
-            f'stroke="{lbl_col}" stroke-width="1" stroke-dasharray="3 3" opacity="0.55"/>'
-            f'<text x="{px + 118:.1f}" y="{lp[1] + 4:.1f}" text-anchor="end" font-family="{MONO}" '
-            f'font-size="11" font-weight="600" fill="{lbl_col}">Z {z_str}</text>'
-            f'<text x="{px + 118:.1f}" y="{lp[1] + 17:.1f}" text-anchor="end" font-family="{MONO}" '
-            f'font-size="8" fill="#6F7B91" letter-spacing="0.05em">{tag}</text>'
+            cx, cy, 2, 2, z, DEPTH_ORANGE, DEPTH_BRIGHT, tile_w=tw, tile_h=th, fill_op=0.34, sw=1.3
         )
         layers_svg.append(slab + extra)
 
-    v_top = iso_pt(cx, cy, 3.5, 1.5, 74.0, tile_w=tw, tile_h=th)
-    v_bot = iso_pt(cx, cy, 3.5, 1.5, 0.0, tile_w=tw, tile_h=th)
+        lp = iso_pt(cx, cy, 0, 5, z, tile_w=tw, tile_h=th)
+        z_str = f"+{lvl}" if lvl > 0 else f"{lvl}"
+        if lvl == 0:
+            num_col, txt_col, ldr_col, ldr_op = "#F4F5F7", "#F4F5F7", "#CBD5E1", 0.78
+        elif lvl == -2:
+            num_col, txt_col, ldr_col, ldr_op = DEPTH_BRIGHT, DEPTH_BRIGHT, DEPTH_ORANGE, 0.80
+        else:
+            num_col, txt_col, ldr_col, ldr_op = "#94A3B8", "#8F9BB0", "#5B6B82", 0.62
+
+        tick_x = lp[0] - 8.0
+        callouts_svg.append(
+            f'<line x1="624" y1="{lp[1]:.1f}" x2="{tick_x:.1f}" y2="{lp[1]:.1f}" '
+            f'stroke="{ldr_col}" stroke-width="1" opacity="{ldr_op:.2f}"/>'
+            f'<rect x="{tick_x - 2.0:.1f}" y="{lp[1] - 2.0:.1f}" width="4" height="4" fill="{num_col}"/>'
+            f'<text x="520" y="{lp[1] + 4.5:.1f}" text-anchor="end" font-family="{MONO}" '
+            f'font-size="13" font-weight="600" fill="{num_col}">{z_str}</text>'
+            f'<text x="532" y="{lp[1] + 4.5:.1f}" text-anchor="start" font-family="{SANS}" '
+            f'font-size="13" font-weight="{"600" if lvl in (0, -2) else "400"}" fill="{txt_col}">{tag}</text>'
+        )
+
+    v1_top = iso_pt(cx, cy, 3.5, 1.5, 88.0, tile_w=tw, tile_h=th)
+    v1_bot = iso_pt(cx, cy, 3.5, 1.5, 0.0, tile_w=tw, tile_h=th)
+    v2_top = iso_pt(cx, cy, 3.5, 2.5, 88.0, tile_w=tw, tile_h=th)
+    v2_bot = iso_pt(cx, cy, 3.5, 2.5, 0.0, tile_w=tw, tile_h=th)
+    collars_svg = "".join(
+        _iso_diamond_collar(cx, cy, 2.5, 2.5, z, tile_w=tw, tile_h=th)
+        for _, z, *_ in z_levels
+    )
     shaft_parts = (
-        f'<line x1="{s_bot[0]:.1f}" y1="{s_bot[1]:.1f}" x2="{s_top[0]:.1f}" y2="{s_top[1]:.1f}" '
-        f'stroke="{DEPTH_ORANGE}" stroke-width="3" opacity="0.92"/>'
         f'<line x1="{r_bot[0]:.1f}" y1="{r_bot[1]:.1f}" x2="{r_top[0]:.1f}" y2="{r_top[1]:.1f}" '
-        f'stroke="#38BDF8" stroke-width="1.6" stroke-dasharray="5 4" opacity="0.78"/>'
-        f'<line x1="{v_top[0]:.1f}" y1="{v_top[1]:.1f}" x2="{v_bot[0]:.1f}" y2="{v_bot[1]:.1f}" '
-        f'stroke="#38BDF8" stroke-width="1.4" stroke-dasharray="3 3" opacity="0.85"/>'
+        f'stroke="#38BDF8" stroke-width="1.7" stroke-dasharray="5 4" opacity="0.80"/>'
+        f'<line x1="{v1_top[0]:.1f}" y1="{v1_top[1]:.1f}" x2="{v1_bot[0]:.1f}" y2="{v1_bot[1]:.1f}" '
+        f'stroke="#38BDF8" stroke-width="1.4" stroke-dasharray="3 3" opacity="0.86"/>'
+        f'<line x1="{v2_top[0]:.1f}" y1="{v2_top[1]:.1f}" x2="{v2_bot[0]:.1f}" y2="{v2_bot[1]:.1f}" '
+        f'stroke="#38BDF8" stroke-width="1.4" stroke-dasharray="3 3" opacity="0.86"/>'
+        f'<rect x="{v1_bot[0] - 2:.1f}" y="{v1_bot[1] - 2:.1f}" width="4" height="4" fill="#38BDF8" opacity="0.90"/>'
+        f'<rect x="{v2_bot[0] - 2:.1f}" y="{v2_bot[1] - 2:.1f}" width="4" height="4" fill="#38BDF8" opacity="0.90"/>'
+        f'<line x1="{s_bot[0]:.1f}" y1="{s_bot[1]:.1f}" x2="{s_top[0]:.1f}" y2="{s_top[1]:.1f}" '
+        f'stroke="{DEPTH_ORANGE}" stroke-width="3.4" opacity="0.95"/>'
+        f'<line x1="{s_bot[0]:.1f}" y1="{s_bot[1]:.1f}" x2="{s_top[0]:.1f}" y2="{s_top[1]:.1f}" '
+        f'stroke="{DEPTH_BRIGHT}" stroke-width="1.0" opacity="0.65"/>'
+        f"{collars_svg}"
     )
 
-    rail_items: list[str] = []
+    scale_x = 1192
+    scale_items: list[str] = [
+        f'<line x1="{scale_x}" y1="96" x2="{scale_x}" y2="624" stroke="#2D3748" stroke-width="1"/>',
+        f'<text x="{scale_x + 28}" y="70" text-anchor="end" font-family="{MONO}" '
+        f'font-size="13" font-weight="600" fill="#7C8A9E">Z</text>',
+    ]
     for idx, lvl in enumerate((5, 4, 3, 2, 1, 0, -1, -2, -3)):
-        ry = py + 112 + idx * 41
+        ry = 96 + idx * 66
         txt = f"+{lvl}" if lvl > 0 else f"{lvl}"
+        if idx < 8:
+            scale_items.append(
+                f'<line x1="{scale_x - 5}" y1="{ry + 33}" x2="{scale_x}" y2="{ry + 33}" '
+                f'stroke="#232B38" stroke-width="1"/>'
+            )
         if lvl == 0:
-            bg, st, fg = "#1E293B", "#F3F4F5", "#F3F4F5"
+            scale_items.append(
+                f'<rect x="{scale_x - 20}" y="{ry - 1.5:.1f}" width="20" height="3" fill="#F4F5F7"/>'
+                f'<text x="{scale_x + 28}" y="{ry + 4.5:.1f}" text-anchor="end" font-family="{MONO}" '
+                f'font-size="13" font-weight="700" fill="#F4F5F7">{txt}</text>'
+            )
         elif lvl == -2:
-            bg, st, fg = "#2B180C", DEPTH_ORANGE, DEPTH_BRIGHT
+            scale_items.append(
+                f'<rect x="{scale_x - 20}" y="{ry - 1.5:.1f}" width="20" height="3" fill="{DEPTH_ORANGE}"/>'
+                f'<text x="{scale_x + 28}" y="{ry + 4.5:.1f}" text-anchor="end" font-family="{MONO}" '
+                f'font-size="13" font-weight="700" fill="{DEPTH_BRIGHT}">{txt}</text>'
+            )
         else:
-            bg, st, fg = "#131720", "#2A3342", "#8893A6"
-        rail_items.append(
-            f'<rect x="{px + 634}" y="{ry}" width="52" height="33" rx="6" '
-            f'fill="{bg}" stroke="{st}" stroke-width="1.2"/>'
-            f'<text x="{px + 660}" y="{ry + 21}" text-anchor="middle" font-family="{MONO}" '
-            f'font-size="12" font-weight="600" fill="{fg}">{txt}</text>'
-        )
+            in_cutaway = -2 <= lvl <= 2
+            tick_col = "#64748B" if in_cutaway else "#3F4B5E"
+            num_col = "#9BA7BA" if in_cutaway else "#667389"
+            tick_len = 12 if in_cutaway else 8
+            scale_items.append(
+                f'<line x1="{scale_x - tick_len}" y1="{ry}" x2="{scale_x}" y2="{ry}" '
+                f'stroke="{tick_col}" stroke-width="1"/>'
+                f'<text x="{scale_x + 28}" y="{ry + 4.5:.1f}" text-anchor="end" font-family="{MONO}" '
+                f'font-size="13" font-weight="500" fill="{num_col}">{txt}</text>'
+            )
+
+    drafting_key = (
+        f'<line x1="686" y1="659.5" x2="712" y2="659.5" stroke="{DEPTH_ORANGE}" stroke-width="3"/>'
+        f'<text x="722" y="664" font-family="{SANS}" font-size="13" font-weight="400" fill="#C4CDD9">Lift &amp; stairs</text>'
+        f'<line x1="844" y1="659.5" x2="870" y2="659.5" stroke="#38BDF8" stroke-width="2" stroke-dasharray="4 3"/>'
+        f'<text x="880" y="664" font-family="{SANS}" font-size="13" font-weight="400" fill="#9AA5B8">Power riser &amp; void</text>'
+    )
 
     return f"""<svg xmlns="http://www.w3.org/2000/svg" width="{PREVIEW_W}" height="{PREVIEW_H}" viewBox="0 0 {PREVIEW_W} {PREVIEW_H}">
   <defs>
-    <clipPath id="da-panel-clip">
-      <rect x="{px}" y="{py}" width="{pw}" height="{ph}" rx="14" ry="14"/>
-    </clipPath>
+    <linearGradient id="da-geo-bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#0D1118"/>
+      <stop offset="48%" stop-color="#11151E"/>
+      <stop offset="100%" stop-color="#17110D"/>
+    </linearGradient>
     <radialGradient id="da-ember" cx="50%" cy="50%" r="50%">
-      <stop offset="0%" stop-color="{DEPTH_ORANGE}" stop-opacity="0.28"/>
+      <stop offset="0%" stop-color="{DEPTH_ORANGE}" stop-opacity="0.24"/>
       <stop offset="100%" stop-color="{DEPTH_ORANGE}" stop-opacity="0"/>
     </radialGradient>
     <radialGradient id="da-cool" cx="50%" cy="50%" r="55%">
-      <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.10"/>
+      <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.09"/>
       <stop offset="100%" stop-color="#38BDF8" stop-opacity="0"/>
     </radialGradient>
-    <pattern id="da-grid" width="36" height="36" patternUnits="userSpaceOnUse">
-      <path d="M 36 0 L 0 0 0 36" fill="none" stroke="#161C26" stroke-width="1"/>
-    </pattern>
+    <linearGradient id="da-datum-std" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="{PREVIEW_W}" y2="0">
+      <stop offset="0%" stop-color="#475569" stop-opacity="0.09"/>
+      <stop offset="34%" stop-color="#475569" stop-opacity="0.12"/>
+      <stop offset="48%" stop-color="#475569" stop-opacity="0.32"/>
+      <stop offset="83%" stop-color="#475569" stop-opacity="0.28"/>
+      <stop offset="90%" stop-color="#475569" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="da-datum-zero" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="{PREVIEW_W}" y2="0">
+      <stop offset="0%" stop-color="#94A3B8" stop-opacity="0.12"/>
+      <stop offset="34%" stop-color="#94A3B8" stop-opacity="0.16"/>
+      <stop offset="48%" stop-color="#94A3B8" stop-opacity="0.46"/>
+      <stop offset="83%" stop-color="#94A3B8" stop-opacity="0.38"/>
+      <stop offset="90%" stop-color="#94A3B8" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="da-datum-deep" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="{PREVIEW_W}" y2="0">
+      <stop offset="0%" stop-color="{DEPTH_ORANGE}" stop-opacity="0.09"/>
+      <stop offset="34%" stop-color="{DEPTH_ORANGE}" stop-opacity="0.12"/>
+      <stop offset="48%" stop-color="{DEPTH_ORANGE}" stop-opacity="0.34"/>
+      <stop offset="83%" stop-color="{DEPTH_ORANGE}" stop-opacity="0.28"/>
+      <stop offset="90%" stop-color="{DEPTH_ORANGE}" stop-opacity="0"/>
+    </linearGradient>
   </defs>
 
-  <rect width="{PREVIEW_W}" height="{PREVIEW_H}" fill="{DARK_BG}"/>
-  <ellipse cx="{cx}" cy="{py + 460}" rx="340" ry="220" fill="url(#da-ember)"/>
+  <rect width="{PREVIEW_W}" height="{PREVIEW_H}" fill="url(#da-geo-bg)"/>
+  <ellipse cx="{cx:.0f}" cy="536" rx="340" ry="200" fill="url(#da-ember)"/>
+  <ellipse cx="{cx:.0f}" cy="172" rx="300" ry="160" fill="url(#da-cool)"/>
 
-  <g clip-path="url(#da-panel-clip)">
-    <rect x="{px}" y="{py}" width="{pw}" height="{ph}" fill="{DARK_PANEL}"/>
-    <rect x="{px}" y="{py}" width="{pw}" height="{ph}" fill="url(#da-grid)"/>
-    <ellipse cx="{cx}" cy="{py + 490}" rx="280" ry="150" fill="url(#da-ember)"/>
-    <ellipse cx="{cx}" cy="{py + 160}" rx="280" ry="150" fill="url(#da-cool)"/>
+  {"".join(datum_rules)}
+  {axis_lines}
 
-    {"".join(layers_svg)}
-    {shaft_parts}
+  {"".join(layers_svg)}
+  {"".join(callouts_svg)}
+  {shaft_parts}
 
-    <rect x="{px + 622}" y="{py + 88}" width="76" height="414" rx="10" fill="#0B0E13" fill-opacity="0.88" stroke="#26303E" stroke-width="1"/>
-    <text x="{px + 660}" y="{py + 104}" text-anchor="middle" font-family="{MONO}" font-size="8.5" font-weight="600" fill="#7D889E" letter-spacing="0.06em">Z-RAIL</text>
-    {"".join(rail_items)}
-
-    <rect x="{px + 18}" y="{py + 18}" width="218" height="28" rx="6" fill="#0B0E12" fill-opacity="0.90" stroke="#2A3342" stroke-width="1"/>
-    <circle cx="{px + 34}" cy="{py + 32}" r="4.5" fill="{DEPTH_ORANGE}"/>
-    <text x="{px + 46}" y="{py + 36}" font-family="{MONO}" font-size="10.5" font-weight="600" fill="{DARK_INK}" letter-spacing="0.06em">Z-STACK VIEW · -3 TO +5</text>
-
-    <rect x="{px + 18}" y="{py + ph - 46}" width="328" height="28" rx="6" fill="#0B0E12" fill-opacity="0.90" stroke="#2A3342" stroke-width="1"/>
-    <line x1="{px + 32}" y1="{py + ph - 32}" x2="{px + 48}" y2="{py + ph - 32}" stroke="{DEPTH_ORANGE}" stroke-width="3"/>
-    <text x="{px + 55}" y="{py + ph - 28}" font-family="{MONO}" font-size="9.5" fill="#D5DCE6" letter-spacing="0.04em">LIFT / STAIRS</text>
-    <line x1="{px + 158}" y1="{py + ph - 32}" x2="{px + 174}" y2="{py + ph - 32}" stroke="#38BDF8" stroke-width="2" stroke-dasharray="3 2"/>
-    <text x="{px + 181}" y="{py + ph - 28}" font-family="{MONO}" font-size="9.5" fill="#9DA6B8" letter-spacing="0.04em">POWER RISER / VOID</text>
-  </g>
-  <rect x="{px}" y="{py}" width="{pw}" height="{ph}" rx="14" ry="14" fill="none" stroke="{BANNER_BORDER}" stroke-width="1.2"/>
+  {"".join(scale_items)}
+  {drafting_key}
 
   {mark_group}
-  <text x="66" y="346" font-family="{SANS}" font-size="94" font-weight="600" fill="{DARK_INK}" letter-spacing="-0.035em">Depth</text>
-  <text x="70" y="396" font-family="{SANS}" font-size="25" font-weight="400" fill="{DARK_SUB}">Floors above and below.</text>
-  <text x="70" y="438" font-family="{SANS}" font-size="16" font-weight="400" fill="{DARK_MUTED}">Dig three levels down and build five</text>
-  <text x="70" y="462" font-family="{SANS}" font-size="16" font-weight="400" fill="{DARK_MUTED}">storeys up with stairs, lifts, and voids.</text>
-  {pills}
+  <text x="64" y="366" font-family="{SANS}" font-size="118" font-weight="700" fill="#F4F5F7" letter-spacing="-0.04em">Depth</text>
+  <rect x="68" y="390" width="56" height="4" rx="0" fill="{DEPTH_ORANGE}"/>
+  <text x="68" y="434" font-family="{SANS}" font-size="25" font-weight="400" fill="#B8C2CF">Floors above and below.</text>
+  <text x="68" y="474" font-family="{SANS}" font-size="16" font-weight="400" fill="#8591A3">Dig three levels down and build five</text>
+  <text x="68" y="498" font-family="{SANS}" font-size="16" font-weight="400" fill="#8591A3">storeys up with stairs, lifts, and voids.</text>
+  {meta_line}
 </svg>"""
 
 

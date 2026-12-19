@@ -41,7 +41,7 @@ from workshop_common import (
     build_mod_icon_svg,
     check_assets,
     esc,
-    pill_row_svg,
+    meta_line_svg,
     render_svg,
     sample_grid,
     topo_contour_layers,
@@ -175,145 +175,447 @@ def _card_valley_height(u: float, v: float) -> float:
     return 0.28 + m1 + m2 + ridge - gorge
 
 
-def build_preview_svg() -> str:
-    mark_group = tide_logo_a(57, 144, 98)
-    pills = pill_row_svg(
-        70,
-        506,
-        (
-            ("GPU FLUID SIM", "#161B23", "#2A3342", "#D4DCE8"),
-            ("DAMS & CANALS", "#161B23", "#2A3342", "#D4DCE8"),
-            ("2.6 KW HYDRO", "#0F1E3A", TIDE_BLUE, TIDE_BRIGHT),
-        ),
-        gap=10,
+_PREVIEW_UP_SEG: tuple[tuple[float, float], ...] = (
+    (370.0, -30.0),
+    (455.0, 96.0),
+    (660.0, 214.0),
+    (825.0, 295.0),
+)
+_PREVIEW_DN_SEG: tuple[tuple[float, float], ...] = (
+    (825.0, 295.0),
+    (990.0, 376.0),
+    (1145.0, 444.0),
+    (1310.0, 495.0),
+)
+
+
+def _cubic_pt_tan(
+    seg: tuple[tuple[float, float], ...], t: float
+) -> tuple[float, float, float, float]:
+    p0, p1, p2, p3 = seg
+    mt = 1.0 - t
+    mt2 = mt * mt
+    t2 = t * t
+    x = mt2 * mt * p0[0] + 3.0 * mt2 * t * p1[0] + 3.0 * mt * t2 * p2[0] + t2 * t * p3[0]
+    y = mt2 * mt * p0[1] + 3.0 * mt2 * t * p1[1] + 3.0 * mt * t2 * p2[1] + t2 * t * p3[1]
+    dx = (
+        3.0 * mt2 * (p1[0] - p0[0])
+        + 6.0 * mt * t * (p2[0] - p1[0])
+        + 3.0 * t2 * (p3[0] - p2[0])
+    )
+    dy = (
+        3.0 * mt2 * (p1[1] - p0[1])
+        + 6.0 * mt * t * (p2[1] - p1[1])
+        + 3.0 * t2 * (p3[1] - p2[1])
+    )
+    return x, y, dx, dy
+
+
+def _make_preview_plate_height():
+    samples: list[tuple[float, float, float]] = []
+    for i in range(13):
+        t = i / 12.0
+        rx, ry, _, _ = _cubic_pt_tan(_PREVIEW_UP_SEG, t)
+        rw = 108.0 + 52.0 * (t**1.3)
+        samples.append((rx, ry, rw))
+    for i in range(1, 13):
+        t = i / 12.0
+        rx, ry, _, _ = _cubic_pt_tan(_PREVIEW_DN_SEG, t)
+        rw = 96.0
+        samples.append((rx, ry, rw))
+
+    def height(u: float, v: float) -> float:
+        px = u * PREVIEW_W
+        py = v * PREVIEW_H
+        min_d2 = 1e9
+        for rx, ry, rw in samples:
+            dx = (px - rx) / rw
+            dy = (py - ry) / rw
+            d2 = dx * dx + dy * dy
+            if d2 < min_d2:
+                min_d2 = d2
+        m1 = 0.68 * math.exp(-(((u - 0.88) / 0.25) ** 2 + ((v - 0.10) / 0.28) ** 2))
+        m2 = 0.56 * math.exp(-(((u - 0.16) / 0.26) ** 2 + ((v - 0.64) / 0.30) ** 2))
+        m3 = 0.34 * math.exp(-(((u - 0.54) / 0.20) ** 2 + ((v - 0.02) / 0.18) ** 2))
+        m4 = 0.32 * math.exp(-(((u - 0.94) / 0.22) ** 2 + ((v - 0.94) / 0.22) ** 2))
+        ridge = 0.045 * math.sin(u * 13.0 + v * 6.5) + 0.030 * math.cos(
+            u * 19.0 - v * 9.5
+        )
+        gorge = 0.44 * math.exp(-min_d2)
+        return 0.34 + m1 + m2 + m3 + m4 + ridge - gorge
+
+    return height
+
+
+def _reservoir_paths() -> tuple[str, list[str]]:
+    """Build impounded reservoir polygon and concentric bathymetry stroke paths."""
+    steps = 28
+    north_pts: list[tuple[float, float]] = []
+    south_pts: list[tuple[float, float]] = []
+    center_pts: list[tuple[float, float]] = []
+    normals: list[tuple[float, float]] = []
+    widths_n: list[float] = []
+    widths_s: list[float] = []
+
+    for i in range(steps + 1):
+        t = i / steps
+        x, y, dx, dy = _cubic_pt_tan(_PREVIEW_UP_SEG, t)
+        ln = math.hypot(dx, dy)
+        nx, ny = dy / ln, -dx / ln
+        # Swell smoothly into impounded headwater basin behind the masonry dam
+        basin = math.sin(min(1.0, t) * math.pi * 0.5) ** 1.25
+        belly = math.sin(t * math.pi) ** 1.4
+        wn = 46.0 + 38.0 * basin + 10.0 * belly
+        ws = 46.0 + 40.0 * basin + 18.0 * belly
+        center_pts.append((x, y))
+        normals.append((nx, ny))
+        widths_n.append(wn)
+        widths_s.append(ws)
+        north_pts.append((x + nx * wn, y + ny * wn))
+        south_pts.append((x - nx * ws, y - ny * ws))
+
+    outline = north_pts + list(reversed(south_pts))
+    res_d = (
+        f"M{outline[0][0]:.1f},{outline[0][1]:.1f} "
+        + " ".join(f"L{px:.1f},{py:.1f}" for px, py in outline[1:])
+        + " Z"
     )
 
-    px, py, pw, ph = 508, 60, 712, 600
-    grid = sample_grid(_preview_valley_height, 96, 80)
-    levels = [0.16 + i * 0.085 for i in range(10)]
+    bathy_paths: list[str] = []
+    for scale in (0.80, 0.58, 0.36):
+        n_ring: list[tuple[float, float]] = []
+        s_ring: list[tuple[float, float]] = []
+        for i in range(steps):
+            cx, cy = center_pts[i]
+            nx, ny = normals[i]
+            n_ring.append((cx + nx * widths_n[i] * scale, cy + ny * widths_n[i] * scale))
+            s_ring.append((cx - nx * widths_s[i] * scale, cy - ny * widths_s[i] * scale))
+        for ring in (n_ring, s_ring):
+            bathy_paths.append(
+                f"M{ring[0][0]:.1f},{ring[0][1]:.1f} "
+                + " ".join(f"L{px:.1f},{py:.1f}" for px, py in ring[1:])
+            )
+    return res_d, bathy_paths
+
+
+def _offset_curve_path(
+    seg: tuple[tuple[float, float], ...],
+    offset: float,
+    t0: float = 0.0,
+    t1: float = 1.0,
+    steps: int = 24,
+) -> str:
+    pts: list[tuple[float, float]] = []
+    for i in range(steps + 1):
+        t = t0 + (t1 - t0) * (i / steps)
+        x, y, dx, dy = _cubic_pt_tan(seg, t)
+        ln = math.hypot(dx, dy)
+        nx, ny = dy / ln, -dx / ln
+        pts.append((x + nx * offset, y + ny * offset))
+    return (
+        f"M{pts[0][0]:.1f},{pts[0][1]:.1f} "
+        + " ".join(f"L{px:.1f},{py:.1f}" for px, py in pts[1:])
+    )
+
+
+def _chevron_svg(
+    x: float,
+    y: float,
+    deg: float,
+    *,
+    size: float = 5.5,
+    stroke: str = "#E0F2FE",
+    sw: float = 1.6,
+    opacity: float = 0.84,
+) -> str:
+    return (
+        f'<g transform="translate({x:.1f},{y:.1f}) rotate({deg:.1f})" opacity="{opacity:.2f}">'
+        f'<path d="M{-size:.1f},{-size * 0.72:.1f} L{size * 0.6:.1f},0 L{-size:.1f},{size * 0.72:.1f}" '
+        f'fill="none" stroke="{stroke}" stroke-width="{sw:.1f}" '
+        f'stroke-linecap="round" stroke-linejoin="round"/>'
+        f"</g>"
+    )
+
+
+def build_preview_svg() -> str:
+    ground = "#09101B"
+    grid = sample_grid(_make_preview_plate_height(), 150, 84)
+    levels = [0.06 + i * 0.072 for i in range(13)]
     contours = topo_contour_layers(
         grid,
-        px,
-        py,
-        pw,
-        ph,
+        0,
+        0,
+        PREVIEW_W,
+        PREVIEW_H,
         levels,
-        minor_color="#1E2736",
-        index_color="#2D3A4F",
+        minor_color="#142135",
+        index_color="#213654",
         minor_w=1.0,
-        index_w=1.5,
+        index_w=1.55,
         index_every=3,
-        minor_op=0.80,
+        minor_op=0.82,
         index_op=0.92,
     )
 
-    river_d = (
-        f"M{px - 20},{py + 128} "
-        f"C{px + 120},{py + 150} {px + 190},{py + 260} {px + 338},{py + 296} "
-        f"C{px + 470},{py + 328} {px + 560},{py + 448} {px + 735},{py + 480}"
+    p0, c1, c2, p_dam = _PREVIEW_UP_SEG
+    _, c3, c4, p3 = _PREVIEW_DN_SEG
+    up_river_d = (
+        f"M{p0[0]:.1f},{p0[1]:.1f} "
+        f"C{c1[0]:.1f},{c1[1]:.1f} {c2[0]:.1f},{c2[1]:.1f} {p_dam[0]:.1f},{p_dam[1]:.1f}"
     )
-    res_d = (
-        f"M{px - 20},{py + 72} C{px + 115},{py + 88} {px + 225},{py + 168} {px + 338},{py + 234} "
-        f"L{px + 294},{py + 318} C{px + 178},{py + 286} {px + 86},{py + 238} {px - 20},{py + 192} Z"
+    dn_river_d = (
+        f"M{p_dam[0]:.1f},{p_dam[1]:.1f} "
+        f"C{c3[0]:.1f},{c3[1]:.1f} {c4[0]:.1f},{c4[1]:.1f} {p3[0]:.1f},{p3[1]:.1f}"
     )
-    canal_d = (
-        f"M{px + 254},{py + 286} L{px + 254},{py + 448} "
-        f"L{px + 424},{py + 448} L{px + 424},{py + 470}"
+    full_river_d = (
+        f"{up_river_d} "
+        f"C{c3[0]:.1f},{c3[1]:.1f} {c4[0]:.1f},{c4[1]:.1f} {p3[0]:.1f},{p3[1]:.1f}"
     )
 
+    res_d, bathy_paths = _reservoir_paths()
+    bathy_svg = "\n    ".join(
+        f'<path d="{d}" fill="none" stroke="{TIDE_CYAN}" stroke-width="1" opacity="{op:.2f}"/>'
+        for d, op in zip(bathy_paths, (0.26, 0.26, 0.19, 0.19, 0.14, 0.14))
+    )
+
+    # Parallel flanking velocity streamlines (clean separation from center chevrons)
+    streamlines = "\n  ".join(
+        (
+            f'<path d="{_offset_curve_path(_PREVIEW_UP_SEG, 14.0, 0.02, 0.94)}" fill="none" stroke="#E0F2FE" stroke-width="1.3" stroke-dasharray="20 34" opacity="0.48"/>',
+            f'<path d="{_offset_curve_path(_PREVIEW_UP_SEG, -14.0, 0.04, 0.94)}" fill="none" stroke="#E0F2FE" stroke-width="1.3" stroke-dasharray="18 38" stroke-dashoffset="16" opacity="0.44"/>',
+            f'<path d="{_offset_curve_path(_PREVIEW_DN_SEG, 11.5, 0.16, 0.99)}" fill="none" stroke="#E0F2FE" stroke-width="1.3" stroke-dasharray="22 30" opacity="0.52"/>',
+            f'<path d="{_offset_curve_path(_PREVIEW_DN_SEG, -11.5, 0.16, 0.99)}" fill="none" stroke="#E0F2FE" stroke-width="1.3" stroke-dasharray="18 32" stroke-dashoffset="14" opacity="0.48"/>',
+        )
+    )
+
+    _, _, dam_dx, dam_dy = _cubic_pt_tan(_PREVIEW_UP_SEG, 1.0)
+    dam_deg = math.degrees(math.atan2(dam_dy, dam_dx))
+
+    # Directional current chevrons along upstream & downstream river centerlines
+    chevrons: list[str] = []
+    for t in (0.14, 0.30, 0.46, 0.62, 0.78):
+        cx, cy, dx, dy = _cubic_pt_tan(_PREVIEW_UP_SEG, t)
+        chevrons.append(
+            _chevron_svg(cx, cy, math.degrees(math.atan2(dy, dx)), size=6.2, sw=1.8, opacity=0.90)
+        )
+    for t in (0.26, 0.44, 0.62, 0.80, 0.95):
+        cx, cy, dx, dy = _cubic_pt_tan(_PREVIEW_DN_SEG, t)
+        chevrons.append(
+            _chevron_svg(cx, cy, math.degrees(math.atan2(dy, dx)), size=5.8, sw=1.8, opacity=0.92)
+        )
+    # Canal flow chevrons (cleanly spaced with no dash collision)
+    chevrons.append(_chevron_svg(715.0, 396.0, 90.0, size=4.6, sw=1.7, opacity=0.88))
+    chevrons.append(_chevron_svg(715.0, 444.0, 90.0, size=4.6, sw=1.7, opacity=0.88))
+    chevrons.append(_chevron_svg(776.0, 488.0, 0.0, size=4.6, sw=1.7, opacity=0.88))
+    chevrons.append(_chevron_svg(916.0, 488.0, 0.0, size=4.6, sw=1.7, opacity=0.88))
+
+    # Diversion canal: concrete walls & bed start at south reservoir shore (y=334),
+    # while a feathered intake plume funnels water smoothly from (715, 295) into the headgate
+    canal_wall_d = "M715,334 L715,488 L985,488 L985,524"
+    canal_water_d = "M715,334 L715,488 L985,488 L985,526"
+
+    # Hydro turbine 6-vane rotor geometry centered at (842, 488)
+    tx, ty = 842.0, 488.0
+    vane_paths: list[str] = []
+    for i in range(6):
+        ang = math.radians(i * 60.0 + 15.0)
+        x1 = tx + math.cos(ang) * 5.8
+        y1 = ty + math.sin(ang) * 5.8
+        x2 = tx + math.cos(ang) * 16.8
+        y2 = ty + math.sin(ang) * 16.8
+        vane_paths.append(f"M{x1:.1f},{y1:.1f} L{x2:.1f},{y2:.1f}")
+    turbine_vanes_d = " ".join(vane_paths)
+
+    # 4x3 crisp emerald irrigated crop terraces spanning x=936..1068, y=532..612
     crops: list[str] = []
     for r in range(3):
         for c in range(4):
-            cx = px + 392 + c * 28
-            cy = py + 470 + r * 24
+            cx = 936 + c * 35
+            cy = 532 + r * 29
             crops.append(
-                f'<rect x="{cx}" y="{cy}" width="22" height="18" rx="3" '
-                f'fill="#143A30" stroke="#22C55E" stroke-width="1" opacity="0.88"/>'
+                f'<rect x="{cx}" y="{cy}" width="27" height="22" rx="2" '
+                f'fill="#0D3328" stroke="#22C55E" stroke-width="1.15" opacity="0.92"/>'
+                f'<line x1="{cx + 4}" y1="{cy + 7}" x2="{cx + 23}" y2="{cy + 7}" '
+                f'stroke="#4ADE80" stroke-width="0.9" opacity="0.34"/>'
+                f'<line x1="{cx + 4}" y1="{cy + 15}" x2="{cx + 23}" y2="{cy + 15}" '
+                f'stroke="#4ADE80" stroke-width="0.9" opacity="0.34"/>'
             )
+
+    # Dam-head vertical gauge bar (x=948, y=155, w=6, h=38, 82% filled in #F59A0B)
+    gauge_x, gauge_y, gauge_w, gauge_h = 948.0, 155.0, 6.0, 38.0
+    fill_h = gauge_h * 0.82
+    fill_y = gauge_y + (gauge_h - fill_h)
+
+    meta_line = meta_line_svg(
+        68,
+        650,
+        ("GPU fluid sim", "Dams & canals", "2.6 kW hydro"),
+        text_color="#9BB2CC",
+        sep_color="#304661",
+        accent_index=-1,
+        accent_color=TIDE_CYAN,
+        font_size=13.5,
+    )
 
     return f"""<svg xmlns="http://www.w3.org/2000/svg" width="{PREVIEW_W}" height="{PREVIEW_H}" viewBox="0 0 {PREVIEW_W} {PREVIEW_H}">
   <defs>
-    <clipPath id="ta-panel-clip">
-      <rect x="{px}" y="{py}" width="{pw}" height="{ph}" rx="14" ry="14"/>
-    </clipPath>
-    <radialGradient id="ta-ambient" cx="50%" cy="50%" r="55%">
+    <pattern id="ta-draft-grid" width="48" height="48" patternUnits="userSpaceOnUse">
+      <path d="M 48 0 L 0 0 0 48" fill="none" stroke="#1E314A" stroke-width="1"/>
+    </pattern>
+    <radialGradient id="ta-water-glow" cx="50%" cy="50%" r="50%">
       <stop offset="0%" stop-color="{TIDE_BLUE}" stop-opacity="0.28"/>
-      <stop offset="100%" stop-color="{TIDE_BLUE}" stop-opacity="0"/>
+      <stop offset="60%" stop-color="#0D327A" stop-opacity="0.10"/>
+      <stop offset="100%" stop-color="{ground}" stop-opacity="0"/>
     </radialGradient>
     <radialGradient id="ta-cyan-glow" cx="50%" cy="50%" r="50%">
-      <stop offset="0%" stop-color="{TIDE_CYAN}" stop-opacity="0.34"/>
+      <stop offset="0%" stop-color="{TIDE_CYAN}" stop-opacity="0.38"/>
+      <stop offset="55%" stop-color="{TIDE_CYAN}" stop-opacity="0.12"/>
       <stop offset="100%" stop-color="{TIDE_CYAN}" stop-opacity="0"/>
     </radialGradient>
     <linearGradient id="ta-res-fill" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#0E347E" stop-opacity="0.92"/>
-      <stop offset="100%" stop-color="#1769FF" stop-opacity="0.96"/>
+      <stop offset="0%" stop-color="#0D327A" stop-opacity="0.92"/>
+      <stop offset="62%" stop-color="#1148B8" stop-opacity="0.95"/>
+      <stop offset="100%" stop-color="{TIDE_BLUE}" stop-opacity="0.97"/>
     </linearGradient>
-    <pattern id="ta-grid" width="44.5" height="44.5" patternUnits="userSpaceOnUse">
-      <path d="M 44.5 0 L 0 0 0 44.5" fill="none" stroke="#18202D" stroke-width="1"/>
-    </pattern>
+    <linearGradient id="ta-spillway" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="{TIDE_CYAN}" stop-opacity="0.95"/>
+      <stop offset="100%" stop-color="#E0F2FE" stop-opacity="0.95"/>
+    </linearGradient>
+    <linearGradient id="ta-intake-flow" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="{TIDE_CYAN}" stop-opacity="0"/>
+      <stop offset="55%" stop-color="{TIDE_CYAN}" stop-opacity="0.65"/>
+      <stop offset="100%" stop-color="{TIDE_CYAN}" stop-opacity="0.92"/>
+    </linearGradient>
+    <radialGradient id="ta-clearing" cx="14%" cy="82%" r="58%">
+      <stop offset="0%" stop-color="{ground}" stop-opacity="0.98"/>
+      <stop offset="56%" stop-color="{ground}" stop-opacity="0.92"/>
+      <stop offset="82%" stop-color="{ground}" stop-opacity="0.52"/>
+      <stop offset="100%" stop-color="{ground}" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="ta-clearing-bottom" x1="0" y1="1" x2="0.46" y2="0.34">
+      <stop offset="0%" stop-color="{ground}" stop-opacity="0.96"/>
+      <stop offset="58%" stop-color="{ground}" stop-opacity="0.76"/>
+      <stop offset="100%" stop-color="{ground}" stop-opacity="0"/>
+    </linearGradient>
   </defs>
 
-  <rect width="{PREVIEW_W}" height="{PREVIEW_H}" fill="{DARK_BG}"/>
-  <ellipse cx="850" cy="360" rx="380" ry="260" fill="url(#ta-ambient)"/>
+  <!-- Deep pelagic marine-ink ground + full-bleed topography & drafting grid -->
+  <rect width="{PREVIEW_W}" height="{PREVIEW_H}" fill="{ground}"/>
+  <ellipse cx="780" cy="295" rx="520" ry="300" fill="url(#ta-water-glow)"/>
+  {contours}
+  <rect width="{PREVIEW_W}" height="{PREVIEW_H}" fill="url(#ta-draft-grid)" opacity="0.28"/>
 
-  <g clip-path="url(#ta-panel-clip)">
-    <rect x="{px}" y="{py}" width="{pw}" height="{ph}" fill="{DARK_PANEL}"/>
-    {contours}
-    <rect x="{px}" y="{py}" width="{pw}" height="{ph}" fill="url(#ta-grid)" opacity="0.65"/>
+  <!-- Impounded upstream reservoir + concentric bathymetry contours -->
+  <path d="{res_d}" fill="url(#ta-res-fill)"/>
+  {bathy_svg}
+  <path d="{res_d}" fill="none" stroke="{TIDE_CYAN}" stroke-width="1.6" opacity="0.48"/>
 
-    <path d="{res_d}" fill="url(#ta-res-fill)"/>
-    <path d="{res_d}" fill="none" stroke="{TIDE_CYAN}" stroke-width="2" opacity="0.55"/>
+  <!-- Sweeping full-bleed river channel -->
+  <path d="{up_river_d}" fill="none" stroke="#0C2E73" stroke-width="70" stroke-linecap="round" opacity="0.78"/>
+  <path d="{dn_river_d}" fill="none" stroke="#0C2E73" stroke-width="58" stroke-linecap="round" opacity="0.86"/>
+  <path d="{up_river_d}" fill="none" stroke="{TIDE_BLUE}" stroke-width="44" stroke-linecap="round" opacity="0.92"/>
+  <path d="{dn_river_d}" fill="none" stroke="{TIDE_BLUE}" stroke-width="38" stroke-linecap="round" opacity="0.95"/>
+  <path d="{full_river_d}" fill="none" stroke="{TIDE_CYAN}" stroke-width="13" stroke-linecap="round" opacity="0.62"/>
+  {streamlines}
 
-    <path d="{river_d}" fill="none" stroke="#0F3B91" stroke-width="62" stroke-linecap="round" opacity="0.86"/>
-    <path d="{river_d}" fill="none" stroke="{TIDE_BLUE}" stroke-width="38" stroke-linecap="round" opacity="0.94"/>
-    <path d="{river_d}" fill="none" stroke="{TIDE_CYAN}" stroke-width="12" stroke-linecap="round" opacity="0.65"/>
-    <path d="{river_d}" fill="none" stroke="#E0F2FE" stroke-width="2" stroke-dasharray="14 26" opacity="0.82"/>
+  <!-- Concrete-lined diversion canal -->
+  <path d="M703,295 C707,312 710,324 710.8,336 L719.2,336 C720,324 723,312 727,295 Z" fill="url(#ta-intake-flow)"/>
+  <path d="{canal_wall_d}" fill="none" stroke="#28384F" stroke-width="30" stroke-linejoin="miter" stroke-linecap="butt"/>
+  <path d="{canal_wall_d}" fill="none" stroke="#536884" stroke-width="26" stroke-linejoin="miter" stroke-linecap="butt"/>
+  <path d="{canal_wall_d}" fill="none" stroke="#0B192E" stroke-width="22" stroke-linejoin="miter" stroke-linecap="butt"/>
+  <path d="{canal_water_d}" fill="none" stroke="#0F3B91" stroke-width="18" stroke-linejoin="miter" stroke-linecap="butt"/>
+  <path d="{canal_water_d}" fill="none" stroke="{TIDE_CYAN}" stroke-width="8.5" stroke-linejoin="miter" stroke-linecap="butt" opacity="0.92"/>
+  <path d="{canal_wall_d}" fill="none" stroke="#E0F2FE" stroke-width="1.2" stroke-linejoin="miter" opacity="0.28"/>
+  <!-- Concrete canal intake piers flanking south reservoir shore -->
+  <rect x="698" y="328" width="7" height="22" fill="#475569" stroke="#94A3B8" stroke-width="1.2"/>
+  <rect x="725" y="328" width="7" height="22" fill="#475569" stroke="#94A3B8" stroke-width="1.2"/>
 
-    <path d="{canal_d}" fill="none" stroke="#0F3B91" stroke-width="24" stroke-linejoin="round"/>
-    <path d="{canal_d}" fill="none" stroke="{TIDE_CYAN}" stroke-width="10" stroke-linejoin="round" opacity="0.90"/>
-    <path d="{canal_d}" fill="none" stroke="#E0F2FE" stroke-width="1.6" stroke-dasharray="8 14" stroke-linejoin="round" opacity="0.85"/>
+  <!-- Directional current chevron streamlines -->
+  {"".join(chevrons)}
 
-    {"".join(crops)}
-    <text x="{px + 444}" y="{py + 560}" text-anchor="middle" font-family="{MONO}" font-size="9" font-weight="600" fill="#4ADE80" letter-spacing="0.05em">WET SOIL +40%</text>
-
-    <circle cx="{px + 332}" cy="{py + 448}" r="42" fill="url(#ta-cyan-glow)"/>
-    <circle cx="{px + 332}" cy="{py + 448}" r="18" fill="#0D192E" stroke="{TIDE_CYAN}" stroke-width="2.2"/>
-    <path d="M{px + 332},{py + 436} L{px + 332},{py + 460} M{px + 320},{py + 448} L{px + 344},{py + 448}" stroke="#E0F2FE" stroke-width="2.4" stroke-linecap="round"/>
-    <rect x="{px + 278}" y="{py + 394}" width="108" height="22" rx="5" fill="#0B1322" stroke="{TIDE_CYAN}" stroke-width="1"/>
-    <text x="{px + 332}" y="{py + 409}" text-anchor="middle" font-family="{MONO}" font-size="9.5" font-weight="600" fill="#E0F2FE">TURBINE 2.6 kW</text>
-
-    <g transform="translate({px + 320},{py + 292}) rotate(-68)">
-      <rect x="-78" y="-12" width="156" height="24" rx="4" fill="#334155" stroke="#94A3B8" stroke-width="1.8"/>
-      <rect x="-56" y="-8" width="24" height="16" rx="2" fill="#1E293B"/>
-      <rect x="-12" y="-8" width="24" height="16" rx="2" fill="{TIDE_CYAN}" opacity="0.6"/>
-      <rect x="32" y="-8" width="24" height="16" rx="2" fill="#1E293B"/>
+  <!-- Detailed masonry hydro dam at (825, 295) perpendicular to flow -->
+  <g transform="translate(825,295) rotate({dam_deg:.2f})">
+    <!-- Downstream white-water foam streaks fanning from open central spillway -->
+    <g opacity="0.90">
+      <path d="M14,-11 C38,-13 62,-16 88,-18" fill="none" stroke="#7DD3FC" stroke-width="2.4" stroke-linecap="round" opacity="0.55"/>
+      <path d="M14,-6 C42,-7 74,-8 108,-6" fill="none" stroke="#E0F2FE" stroke-width="2.8" stroke-linecap="round" opacity="0.86"/>
+      <path d="M14,0 C48,0 84,1 124,0" fill="none" stroke="#F8FAFC" stroke-width="3.2" stroke-linecap="round" opacity="0.92"/>
+      <path d="M14,6 C42,7 72,9 104,8" fill="none" stroke="#E0F2FE" stroke-width="2.6" stroke-linecap="round" opacity="0.84"/>
+      <path d="M14,11 C36,13 60,16 84,19" fill="none" stroke="#7DD3FC" stroke-width="2.2" stroke-linecap="round" opacity="0.52"/>
+      <path d="M22,-3 L54,-3 M34,3 L74,4 M52,-1 L92,-2" fill="none" stroke="#FFFFFF" stroke-width="1.4" stroke-dasharray="10 8" stroke-linecap="round" opacity="0.82"/>
     </g>
-
-    <rect x="{px + 356}" y="{py + 196}" width="136" height="26" rx="6" fill="#26180B" stroke="#F59A0B" stroke-width="1.2"/>
-    <circle cx="{px + 372}" cy="{py + 209}" r="4" fill="#F59A0B"/>
-    <text x="{px + 384}" y="{py + 213}" font-family="{MONO}" font-size="9.5" font-weight="600" fill="#FDE68A">DAM HEAD 82%</text>
-    <line x1="{px + 356}" y1="{py + 220}" x2="{px + 332}" y2="{py + 266}" stroke="#F59A0B" stroke-width="1.2" stroke-dasharray="3 2"/>
-
-    <rect x="{px + 18}" y="{py + 18}" width="258" height="28" rx="6" fill="#0B0E12" fill-opacity="0.90" stroke="#283548" stroke-width="1"/>
-    <circle cx="{px + 34}" cy="{py + 32}" r="4.5" fill="{TIDE_CYAN}"/>
-    <text x="{px + 46}" y="{py + 36}" font-family="{MONO}" font-size="10.5" font-weight="600" fill="{DARK_INK}" letter-spacing="0.06em">HYDROLOGY · VIRTUAL PIPE</text>
-
-    <rect x="{px + 18}" y="{py + ph - 46}" width="320" height="28" rx="6" fill="#0B0E12" fill-opacity="0.90" stroke="#283548" stroke-width="1"/>
-    <rect x="{px + 32}" y="{py + ph - 38}" width="12" height="12" rx="2" fill="{TIDE_BLUE}"/>
-    <text x="{px + 50}" y="{py + ph - 28}" font-family="{MONO}" font-size="9.5" fill="#D5DCE6">DEEP</text>
-    <rect x="{px + 102}" y="{py + ph - 38}" width="12" height="12" rx="2" fill="{TIDE_CYAN}"/>
-    <text x="{px + 120}" y="{py + ph - 28}" font-family="{MONO}" font-size="9.5" fill="#D5DCE6">FLOW</text>
-    <rect x="{px + 174}" y="{py + ph - 38}" width="12" height="12" rx="2" fill="#334155" stroke="#94A3B8" stroke-width="1"/>
-    <text x="{px + 192}" y="{py + ph - 28}" font-family="{MONO}" font-size="9.5" fill="#9DA6B8">DAM / CANAL</text>
+    <!-- Anchored masonry abutments & stepped downstream apron -->
+    <rect x="-15" y="-94" width="30" height="20" fill="#2A374A" stroke="#7E93AE" stroke-width="1.4"/>
+    <rect x="-15" y="74" width="30" height="20" fill="#2A374A" stroke="#7E93AE" stroke-width="1.4"/>
+    <rect x="-14" y="-82" width="28" height="164" fill="#334155" stroke="#94A3B8" stroke-width="1.8"/>
+    <!-- Crest walkway highlight & masonry joint lines -->
+    <line x1="-10" y1="-81" x2="-10" y2="81" stroke="#64748B" stroke-width="1.2" opacity="0.7"/>
+    <line x1="10" y1="-81" x2="10" y2="81" stroke="#1E293B" stroke-width="1.4" opacity="0.85"/>
+    <!-- Concrete buttress piers flanking the 3 sluice bays -->
+    <rect x="-16" y="-74" width="32" height="12" fill="#475569" stroke="#94A3B8" stroke-width="1.2"/>
+    <rect x="-16" y="-28" width="32" height="12" fill="#475569" stroke="#94A3B8" stroke-width="1.2"/>
+    <rect x="-16" y="16" width="32" height="12" fill="#475569" stroke="#94A3B8" stroke-width="1.2"/>
+    <rect x="-16" y="62" width="32" height="12" fill="#475569" stroke="#94A3B8" stroke-width="1.2"/>
+    <!-- 3 recessed sluice bays (north closed, center open cyan spillway, south closed) -->
+    <rect x="-8" y="-59" width="16" height="28" fill="#0F172A" stroke="#334155" stroke-width="1"/>
+    <line x1="-7" y1="-50" x2="7" y2="-50" stroke="#334155" stroke-width="1"/>
+    <line x1="-7" y1="-41" x2="7" y2="-41" stroke="#334155" stroke-width="1"/>
+    <rect x="-10" y="-14" width="24" height="28" fill="url(#ta-spillway)"/>
+    <line x1="-8" y1="-5" x2="14" y2="-5" stroke="#FFFFFF" stroke-width="1.4" opacity="0.75"/>
+    <line x1="-8" y1="5" x2="14" y2="5" stroke="#FFFFFF" stroke-width="1.4" opacity="0.75"/>
+    <rect x="-8" y="31" width="16" height="28" fill="#0F172A" stroke="#334155" stroke-width="1"/>
+    <line x1="-7" y1="40" x2="7" y2="40" stroke="#334155" stroke-width="1"/>
+    <line x1="-7" y1="49" x2="7" y2="49" stroke="#334155" stroke-width="1"/>
   </g>
-  <rect x="{px}" y="{py}" width="{pw}" height="{ph}" rx="14" ry="14" fill="none" stroke="{BANNER_BORDER}" stroke-width="1.2"/>
 
-  {mark_group}
-  <text x="66" y="346" font-family="{SANS}" font-size="94" font-weight="600" fill="{DARK_INK}" letter-spacing="-0.035em">Tide</text>
-  <text x="70" y="396" font-family="{SANS}" font-size="25" font-weight="400" fill="{DARK_SUB}">Water that flows and floods.</text>
-  <text x="70" y="438" font-family="{SANS}" font-size="16" font-weight="400" fill="{DARK_MUTED}">Dig canals, dam surging rivers, and run</text>
-  <text x="70" y="462" font-family="{SANS}" font-size="16" font-weight="400" fill="{DARK_MUTED}">hydro turbines on GPU-simulated water.</text>
-  {pills}
+  <!-- Unboxed Dam-Head Gauge Callout (hairline leader + vertical gauge bar, zero dot/pill) -->
+  <path d="M862,218 L912,174 L938,174" fill="none" stroke="#F59A0B" stroke-width="1.2" opacity="0.88"/>
+  <rect x="{gauge_x:.1f}" y="{gauge_y:.1f}" width="{gauge_w:.1f}" height="{gauge_h:.1f}" fill="#0D1829" stroke="#3B5373" stroke-width="1"/>
+  <rect x="{gauge_x:.1f}" y="{fill_y:.2f}" width="{gauge_w:.1f}" height="{fill_h:.2f}" fill="#F59A0B"/>
+  <line x1="{gauge_x - 3:.1f}" y1="{gauge_y:.1f}" x2="{gauge_x:.1f}" y2="{gauge_y:.1f}" stroke="#4E688A" stroke-width="1"/>
+  <line x1="{gauge_x - 3:.1f}" y1="{gauge_y + gauge_h * 0.5:.1f}" x2="{gauge_x:.1f}" y2="{gauge_y + gauge_h * 0.5:.1f}" stroke="#4E688A" stroke-width="1"/>
+  <line x1="{gauge_x - 3:.1f}" y1="{gauge_y + gauge_h:.1f}" x2="{gauge_x:.1f}" y2="{gauge_y + gauge_h:.1f}" stroke="#4E688A" stroke-width="1"/>
+  <line x1="{gauge_x:.1f}" y1="{fill_y:.2f}" x2="{gauge_x + gauge_w + 3:.1f}" y2="{fill_y:.2f}" stroke="#FDE68A" stroke-width="1.2"/>
+  <text x="965" y="170" font-family="{MONO}" font-size="13" font-weight="500" fill="#9BB2CC">Dam head</text>
+  <text x="965" y="192" font-family="{MONO}" font-size="18" font-weight="700" fill="#F59A0B">82%</text>
+
+  <!-- Irrigated crop terraces (4x3 emerald plots) + irrigation distribution weir + unboxed caption -->
+  <rect x="944" y="523" width="116" height="5" fill="#182B44" stroke="#4D6686" stroke-width="1"/>
+  <line x1="946" y1="525.5" x2="1058" y2="525.5" stroke="{TIDE_CYAN}" stroke-width="2" opacity="0.82"/>
+  {"".join(crops)}
+  <text x="1002" y="634" text-anchor="middle" font-family="{MONO}" font-size="13" font-weight="500"><tspan fill="#86EFAC">Wet soil</tspan><tspan dx="10" fill="#4ADE80" font-weight="700">+40%</tspan></text>
+
+  <!-- Machined circular Hydro Turbine rotor at (842, 488) + unboxed leader -->
+  <circle cx="{tx:.0f}" cy="{ty:.0f}" r="46" fill="url(#ta-cyan-glow)"/>
+  <circle cx="{tx:.0f}" cy="{ty:.0f}" r="23.5" fill="#182538" stroke="#64748B" stroke-width="1.4"/>
+  <circle cx="{tx:.0f}" cy="{ty:.0f}" r="20" fill="#091324" stroke="{TIDE_CYAN}" stroke-width="2.2"/>
+  <path d="{turbine_vanes_d}" fill="none" stroke="#E0F2FE" stroke-width="2.2" stroke-linecap="round"/>
+  <circle cx="{tx:.0f}" cy="{ty:.0f}" r="5.5" fill="#0D1B30" stroke="{TIDE_CYAN}" stroke-width="1.8"/>
+  <line x1="{tx:.0f}" y1="463" x2="{tx:.0f}" y2="446" stroke="{TIDE_CYAN}" stroke-width="1.2" opacity="0.85"/>
+  <line x1="836" y1="446" x2="848" y2="446" stroke="{TIDE_CYAN}" stroke-width="1.2" opacity="0.85"/>
+  <text x="{tx:.0f}" y="438" text-anchor="middle" font-family="{MONO}" font-size="13.5" font-weight="500"><tspan fill="#AFC4DE">Hydro turbine</tspan><tspan dx="10" fill="{TIDE_CYAN}" font-weight="700">2.6 kW</tspan></text>
+
+  <!-- Feathered pelagic-ink clearing gradient across bottom-left for editorial lockup -->
+  <rect x="0" y="310" width="660" height="410" fill="url(#ta-clearing)"/>
+  <rect x="0" y="330" width="600" height="390" fill="url(#ta-clearing-bottom)"/>
+
+  <!-- Top-left mark & top-right unboxed flat-bar key -->
+  {tide_logo_a(68, 64, 68)}
+  <g>
+    <rect x="966" y="60" width="14" height="4" fill="{TIDE_BLUE}"/>
+    <text x="987" y="66" font-family="{MONO}" font-size="13" font-weight="500" fill="#9BB2CC">Deep</text>
+    <rect x="1032" y="60" width="14" height="4" fill="{TIDE_CYAN}"/>
+    <text x="1053" y="66" font-family="{MONO}" font-size="13" font-weight="500" fill="#9BB2CC">Current</text>
+    <rect x="1119" y="60" width="14" height="4" fill="#7E93AE"/>
+    <text x="1140" y="66" font-family="{MONO}" font-size="13" font-weight="500" fill="#9BB2CC">Masonry dam</text>
+  </g>
+
+  <!-- Monumental bottom-left editorial title lockup -->
+  <text x="66" y="492" font-family="{SANS}" font-size="120" font-weight="700" fill="#F2F6FB" letter-spacing="-0.04em">Tide</text>
+  <rect x="68" y="514" width="56" height="4" fill="{TIDE_CYAN}"/>
+  <text x="68" y="556" font-family="{SANS}" font-size="25" font-weight="400" fill="#AFC4DE">Water that flows and floods.</text>
+  <text x="68" y="592" font-family="{SANS}" font-size="16" font-weight="400" fill="#7E97B8">Dig canals, dam surging rivers, and run GPU-simulated hydro turbines.</text>
+  {meta_line}
 </svg>"""
 
 
